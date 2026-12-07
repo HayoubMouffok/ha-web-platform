@@ -67,20 +67,27 @@
   loop_control:
     label: "{{ item.item }}"
 
-- name: "Configuration sshd : SFTP seul, chroot, clés uniquement"
+- name: Réglages globaux de sshd (clés uniquement, pas de root)
   ansible.builtin.copy:
     content: |
       # Géré par Ansible
       PasswordAuthentication no
       PermitRootLogin no
       AuthorizedKeysFile /etc/ssh/authorized_keys/%u .ssh/authorized_keys
+    dest: /etc/ssh/sshd_config.d/60-durcissement.conf
+    mode: "0644"
+  notify: Redémarrer sshd
+
+- name: Clients SFTP en chroot, sans shell (bloc Match en fin de fichier)
+  ansible.builtin.blockinfile:
+    path: /etc/ssh/sshd_config
+    marker: "# {mark} GÉRÉ PAR ANSIBLE : clients SFTP"
+    block: |
       Match Group sftpclients
           ChrootDirectory /srv/sftp/%u
           ForceCommand internal-sftp -d /depot
           AllowTcpForwarding no
           X11Forwarding no
-    dest: /etc/ssh/sshd_config.d/60-sftp.conf
-    mode: "0644"
     validate: /usr/sbin/sshd -t -f %s
   notify: Redémarrer sshd
 
