@@ -70,10 +70,14 @@
   notify: [Redémarrer le directeur Bacula, Redémarrer le stockage Bacula]
 
 - name: Vérifier la configuration du directeur et du stockage
-  ansible.builtin.command: "{{ item }}"
-  loop:
-    - bacula-dir -t -u bacula -g bacula -c /etc/bacula/bacula-dir.conf
-    - bacula-sd -t -c /etc/bacula/bacula-sd.conf
+  ansible.builtin.shell: |
+    set -o pipefail
+    for d in "bacula-dir -c /etc/bacula/bacula-dir.conf" "bacula-sd -c /etc/bacula/bacula-sd.conf"; do
+      $d -t -f -d 20 2>&1 | tail -20 || exit 1
+      $d -t || exit 1
+    done
+  args:
+    executable: /bin/bash
   changed_when: false
 
 - name: Services démarrés
