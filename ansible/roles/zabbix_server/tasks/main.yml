@@ -79,13 +79,6 @@
     group: www-data
     mode: "0640"
 
-- name: Lien attendu par l'interface web
-  ansible.builtin.file:
-    src: /etc/zabbix/web/zabbix.conf.php
-    dest: /usr/share/zabbix/conf/zabbix.conf.php
-    state: link
-    force: true
-
 - name: Réglages PHP exigés par Zabbix
   ansible.builtin.shell: |
     set -eo pipefail
