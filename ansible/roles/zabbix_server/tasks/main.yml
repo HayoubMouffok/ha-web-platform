@@ -65,16 +65,10 @@
   no_log: true
   notify: Redémarrer le serveur Zabbix
 
-- name: Dossier de configuration de l'interface web
-  ansible.builtin.file:
-    path: /etc/zabbix/web
-    state: directory
-    mode: "0755"
-
 - name: Configuration de l'interface web
   ansible.builtin.template:
     src: zabbix.conf.php.j2
-    dest: /etc/zabbix/web/zabbix.conf.php
+    dest: /etc/zabbix/zabbix.conf.php   # emplacement lu par le paquet Debian (CConfigFile)
     owner: root
     group: www-data
     mode: "0640"
