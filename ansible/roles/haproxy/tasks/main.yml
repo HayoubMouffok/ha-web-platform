@@ -4,6 +4,12 @@
     name: [haproxy, openssl]
     state: present
 
+- name: Dossier d'exécution de HAProxy, utile hors systemd
+  ansible.builtin.file:
+    path: /run/haproxy
+    state: directory
+    mode: "0755"
+
 - name: Certificat TLS du lab (autosigné)
   ansible.builtin.shell: |
     openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=boutique.lab" \

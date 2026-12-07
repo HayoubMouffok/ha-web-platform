@@ -4,6 +4,14 @@
     name: [mariadb-server, python3-pymysql]
     state: present
 
+- name: Dossier d'exécution (socket), utile hors systemd
+  ansible.builtin.file:
+    path: /run/mysqld
+    state: directory
+    owner: mysql
+    group: mysql
+    mode: "0755"
+
 - name: Configuration de réplication
   ansible.builtin.template:
     src: replication.cnf.j2

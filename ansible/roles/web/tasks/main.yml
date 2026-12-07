@@ -4,6 +4,14 @@
     name: [nginx, php-fpm, php-mysql]
     state: present
 
+- name: Dossier d'exécution de PHP-FPM, utile hors systemd
+  ansible.builtin.file:
+    path: /run/php
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: "0755"
+
 - name: Version de PHP installée
   ansible.builtin.shell: set -o pipefail && ls /etc/php | sort -V | tail -1
   args:
