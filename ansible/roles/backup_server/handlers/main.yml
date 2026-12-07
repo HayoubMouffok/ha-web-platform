@@ -1,0 +1,10 @@
+---
+- name: Redémarrer le directeur Bacula
+  ansible.builtin.systemd:
+    name: bacula-director
+    state: restarted
+
+- name: Redémarrer le stockage Bacula
+  ansible.builtin.systemd:
+    name: bacula-sd
+    state: restarted

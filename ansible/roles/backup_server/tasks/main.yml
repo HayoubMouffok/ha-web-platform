@@ -1,0 +1,74 @@
+---
+- name: Base du catalogue (MariaDB locale)
+  ansible.builtin.apt:
+    name: [mariadb-server]
+    state: present
+
+- name: Dossiers d'exécution, utiles hors systemd
+  ansible.builtin.file:
+    path: /run/mysqld
+    state: directory
+    owner: mysql
+    group: mysql
+    mode: "0755"
+
+- name: MariaDB démarrée (dbconfig en a besoin pour créer le catalogue)
+  ansible.builtin.systemd:
+    name: mariadb
+    state: started
+    enabled: true
+
+- name: Installer Bacula (directeur, stockage, console)
+  ansible.builtin.apt:
+    name: [bacula-director-mysql, bacula-sd, bacula-console]
+    state: present
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Dossier d'exécution de Bacula, utile hors systemd
+  ansible.builtin.file:
+    path: /run/bacula
+    state: directory
+    owner: bacula
+    group: bacula
+    mode: "0755"
+
+- name: Stockage joignable par les clients
+  ansible.builtin.lineinfile:
+    path: /etc/bacula/bacula-sd.conf
+    regexp: '^\s*SDAddress\s*='
+    line: "  SDAddress = 0.0.0.0"
+  notify: Redémarrer le stockage Bacula
+
+- name: Adresse du stockage annoncée aux clients
+  ansible.builtin.replace:
+    path: /etc/bacula/bacula-dir.conf
+    regexp: 'Address = localhost'
+    replace: "Address = {{ inventory_hostname }}"
+  notify: Redémarrer le directeur Bacula
+
+- name: Clients, jeux de fichiers et tâches du lab
+  ansible.builtin.template:
+    src: lab-dir.conf.j2
+    dest: /etc/bacula/lab-dir.conf
+    owner: root
+    group: bacula
+    mode: "0640"
+  notify: Redémarrer le directeur Bacula
+
+- name: Inclusion de la configuration du lab
+  ansible.builtin.lineinfile:
+    path: /etc/bacula/bacula-dir.conf
+    line: "@/etc/bacula/lab-dir.conf"
+  notify: Redémarrer le directeur Bacula
+
+- name: Vérifier la configuration du directeur
+  ansible.builtin.command: bacula-dir -t -c /etc/bacula/bacula-dir.conf
+  changed_when: false
+
+- name: Services démarrés
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: [bacula-sd, bacula-director]

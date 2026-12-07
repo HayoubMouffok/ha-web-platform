@@ -32,6 +32,12 @@ domain ip table filter {
         proto tcp dport 80 ACCEPT;
         proto tcp dport 10051 saddr @resolve(({{ groups['all'] | join(' ') }})) ACCEPT;
 {% endif %}
+{% if 'backup' in g %}
+        proto tcp dport 9103 saddr @resolve(({{ groups['backup_clients'] | join(' ') }})) ACCEPT;
+{% endif %}
+{% if 'backup_clients' in g %}
+        proto tcp dport 9102 saddr @resolve(({{ groups['backup'] | join(' ') }})) ACCEPT;
+{% endif %}
 {% if 'infra' in g %}
         proto (tcp udp) dport 53 ACCEPT;
         proto tcp dport 22 ACCEPT;

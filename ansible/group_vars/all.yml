@@ -19,3 +19,5 @@ sftp_clients: [client1]
 mon_host: mon1
 zabbix_db_password: "{{ lookup('env', 'ZABBIX_DB_PASSWORD') | default(app_db_password ~ '-zbxdb', true) }}"
 zabbix_admin_password: "{{ lookup('env', 'ZABBIX_ADMIN_PASSWORD') | default(app_db_password ~ '-zbx', true) }}"
+backup_host: backup1
+bacula_fd_password: "{{ lookup('env', 'BACULA_FD_PASSWORD') | default(app_db_password ~ '-fd', true) }}"

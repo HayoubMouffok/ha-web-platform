@@ -99,3 +99,12 @@ for _ in $(seq 1 40); do
 done
 [ "${nb:-0}" -ge 10 ] && ok "Zabbix : $nb machines enregistrées automatiquement" || ko "enregistrement Zabbix ($nb machines)"
 [ "$ping" = 1 ] && ok "Zabbix : web1 remonte ses mesures (agent.ping = 1)" || ko "mesures Zabbix (agent.ping=$ping)"
+
+# 16. Sauvegarde et restauration Bacula
+bcon() { docker exec -i backup1 bconsole; }
+printf 'run job=web1-application level=Full yes\nwait\nmessages\n' | bcon | grep -q "Backup OK" && ok "Bacula : sauvegarde complète de l'application de web1" || ko "sauvegarde web1"
+empreinte=$(docker exec web1 sha1sum /var/www/app/index.php)
+docker exec web1 rm /var/www/app/index.php
+printf 'restore client=web1-fd fileset=application-web where=/ replace=always select current all done yes\nwait\nmessages\n' | bcon | grep -q "Restore OK" || ko "restauration Bacula"
+[ "$(docker exec web1 sha1sum /var/www/app/index.php)" = "$empreinte" ] && ok "Bacula : fichier supprimé puis restauré à l'identique" || ko "fichier restauré différent"
+printf 'run job=db1-mariadb level=Full yes\nwait\nmessages\n' | bcon | grep -q "Backup OK" && ok "Bacula : export MariaDB de db1 sauvegardé" || ko "sauvegarde db1"

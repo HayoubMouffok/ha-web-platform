@@ -1,0 +1,5 @@
+---
+- name: Redémarrer le client Bacula
+  ansible.builtin.systemd:
+    name: bacula-fd
+    state: restarted

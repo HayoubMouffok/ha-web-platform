@@ -1,0 +1,19 @@
+# {{ ansible_managed }}
+Director {
+  Name = {{ backup_host }}-dir
+  Password = "{{ bacula_fd_password }}"
+}
+
+FileDaemon {
+  Name = {{ inventory_hostname }}-fd
+  FDport = 9102
+  FDAddress = 0.0.0.0
+  WorkingDirectory = /var/lib/bacula
+  Pid Directory = /run/bacula
+  Maximum Concurrent Jobs = 5
+}
+
+Messages {
+  Name = Standard
+  director = {{ backup_host }}-dir = all, !skipped, !restored
+}

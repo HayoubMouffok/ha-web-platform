@@ -32,6 +32,14 @@
   hosts: lb
   roles: [varnish, haproxy]
 
+- name: Sauvegarde Bacula (directeur, stockage)
+  hosts: backup
+  roles: [backup_server]
+
+- name: Clients de sauvegarde
+  hosts: backup_clients
+  roles: [backup_client]
+
 - name: Supervision Zabbix (serveur, base, interface web)
   hosts: mon
   roles: [zabbix_server]

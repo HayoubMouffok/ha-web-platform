@@ -1,0 +1,45 @@
+# {{ ansible_managed }}
+{% for c in groups['backup_clients'] %}
+Client {
+  Name = {{ c }}-fd
+  Address = {{ c }}
+  FDPort = 9102
+  Catalog = MyCatalog
+  Password = "{{ bacula_fd_password }}"
+  File Retention = 30 days
+  Job Retention = 6 months
+  AutoPrune = yes
+}
+{% endfor %}
+
+FileSet {
+  Name = "application-web"
+  Include {
+    Options { signature = SHA1 }
+    File = /var/www/app
+  }
+}
+
+FileSet {
+  Name = "export-mariadb"
+  Include {
+    Options { signature = SHA1 }
+    File = /var/backups/mariadb
+  }
+}
+
+Job {
+  Name = "web1-application"
+  JobDefs = "DefaultJob"
+  Client = web1-fd
+  FileSet = "application-web"
+}
+
+Job {
+  Name = "db1-mariadb"
+  JobDefs = "DefaultJob"
+  Client = db1-fd
+  FileSet = "export-mariadb"
+  # Export cohérent de la base juste avant la sauvegarde
+  ClientRunBeforeJob = "/usr/local/sbin/export-mariadb"
+}

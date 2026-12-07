@@ -1,0 +1,47 @@
+---
+- name: Installer le client Bacula
+  ansible.builtin.apt:
+    name: bacula-fd
+    state: present
+
+- name: Dossier d'exécution, utile hors systemd
+  ansible.builtin.file:
+    path: /run/bacula
+    state: directory
+    owner: bacula
+    group: bacula
+    mode: "0755"
+
+- name: Configuration du client (accepte uniquement le directeur du lab)
+  ansible.builtin.template:
+    src: bacula-fd.conf.j2
+    dest: /etc/bacula/bacula-fd.conf
+    owner: root
+    group: bacula
+    mode: "0640"
+  notify: Redémarrer le client Bacula
+
+- name: Export de la base avant sauvegarde
+  when: inventory_hostname in groups['db_primary']
+  block:
+    - name: Dossier des exports
+      ansible.builtin.file:
+        path: /var/backups/mariadb
+        state: directory
+        mode: "0700"
+
+    - name: Script d'export cohérent (transaction unique)
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/export-mariadb
+        mode: "0750"
+        content: |
+          #!/bin/sh
+          # Géré par Ansible : appelé par Bacula juste avant la sauvegarde
+          set -e
+          mysqldump --single-transaction --routines {{ app_db_name }} > /var/backups/mariadb/{{ app_db_name }}.sql
+
+- name: Client démarré
+  ansible.builtin.systemd:
+    name: bacula-fd
+    state: started
+    enabled: true
