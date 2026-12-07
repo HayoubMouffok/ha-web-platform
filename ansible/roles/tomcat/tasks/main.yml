@@ -16,11 +16,15 @@
     dest: /var/lib/tomcat10/webapps/java/index.jsp
     mode: "0644"
 
-- name: Tomcat démarré
+- name: Tomcat démarré (la JVM met quelques secondes à se lancer)
   ansible.builtin.systemd:
     name: tomcat10
     state: started
     enabled: true
+  register: tomcat_start
+  until: tomcat_start is succeeded
+  retries: 3
+  delay: 5
 
 - name: Tomcat répond
   ansible.builtin.uri:
