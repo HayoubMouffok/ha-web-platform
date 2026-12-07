@@ -55,7 +55,8 @@ for h in "${HOSTS[@]}"; do
     docker exec "$h" bash -c "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-apt curl >/dev/null \
       && dpkg-divert --local --rename --add /bin/systemctl >/dev/null && dpkg-divert --local --rename --add /usr/bin/systemctl >/dev/null && curl -fsSL $SYSTEMCTL_URL -o /usr/bin/systemctl && chmod +x /usr/bin/systemctl && mkdir -p /run/systemd/system && printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod +x /usr/sbin/policy-rc.d \
       && for s in mariadb haproxy php8.2-fpm redis-server rabbitmq-server elasticsearch; do mkdir -p /etc/systemd/system/\$s.service.d \
-           && printf '[Service]\nType=simple\n' > /etc/systemd/system/\$s.service.d/lab.conf; done"
+           && printf '[Service]\nType=simple\n' > /etc/systemd/system/\$s.service.d/lab.conf; done \
+      && mkdir -p /etc/systemd/system/tomcat10.service.d && printf '[Service]\nExecStartPre=\n' > /etc/systemd/system/tomcat10.service.d/lab.conf"
     continue
   fi
   booted "$h" || { echo "La machine $h n'a pas démarré :"; docker logs "$h" 2>&1 | tail -n 15; exit 1; }
