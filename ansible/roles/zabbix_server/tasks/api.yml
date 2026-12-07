@@ -37,9 +37,14 @@
           auth: "{{ zabbix_server_login_defaut.json.result }}"
           params: { userid: "1", current_passwd: zabbix, passwd: "{{ zabbix_admin_password }}" }
       register: zabbix_server_pwd
-      failed_when: zabbix_server_pwd.json.error is defined
+      failed_when: false
       changed_when: true
       no_log: true
+
+    - name: Échec du changement de mot de passe (message sans secret)
+      ansible.builtin.fail:
+        msg: "{{ zabbix_server_pwd.json.error | default(zabbix_server_pwd.msg | default('erreur inconnue')) }}"
+      when: zabbix_server_pwd.json.error is defined or zabbix_server_pwd.status | default(0) != 200
 
     - name: Connexion avec le nouveau mot de passe
       ansible.builtin.uri:
