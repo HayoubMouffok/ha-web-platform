@@ -55,6 +55,12 @@
   args:
     creates: /var/lib/bacula/.catalogue-cree
 
+- name: Vérifier l'accès au catalogue avec le compte bacula
+  ansible.builtin.command: mysql -u bacula -h localhost bacula -e "SELECT VersionId FROM Version"
+  environment:
+    MYSQL_PWD: "{{ bacula_db_password }}"
+  changed_when: false
+
 - name: Configuration du directeur, du stockage et de la console
   ansible.builtin.template:
     src: "{{ item.src }}"

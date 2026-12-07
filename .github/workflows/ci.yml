@@ -55,7 +55,7 @@ jobs:
         run: |
           for h in lb1 web1 web2 db1 db2 svc1 search1 app1 infra1 mon1 backup1; do
             echo "::group::$h"; docker exec "$h" systemctl --failed --no-pager || true
-            docker exec "$h" sh -c 'tail -n 15 /var/log/zabbix/zabbix_server.log 2>/dev/null; ls /etc/bacula /usr/share/bacula-director /usr/share/bacula-common 2>/dev/null; grep -n "bacula-dir.conf" /var/lib/dpkg/info/bacula-director*.postinst 2>/dev/null | head' || true
+            docker exec "$h" sh -c 'tail -n 15 /var/log/zabbix/zabbix_server.log 2>/dev/null; ls /etc/bacula /usr/share/bacula-director /usr/share/bacula-common 2>/dev/null; systemctl cat bacula-director 2>/dev/null | grep -vE "^#|^$"' || true
             docker exec "$h" journalctl -n 40 --no-pager -u varnish -u haproxy -u nginx -u mariadb -u commande-worker -u rabbitmq-server -u elasticsearch -u tomcat10 -u php8.2-fpm -u ferm -u ssh -u zabbix-server -u zabbix-agent -u bacula-director -u bacula-sd -u bacula-fd || true; echo "::endgroup::"
           done
       - name: Rapport
