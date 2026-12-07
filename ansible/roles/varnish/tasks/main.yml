@@ -9,7 +9,7 @@
     src: default.vcl.j2
     dest: /etc/varnish/default.vcl
     mode: "0644"
-    validate: varnishd -C -f %s
+    validate: varnishd -j none -n /tmp/vcl-check -C -f %s
   notify: Redémarrer Varnish
 
 - name: Varnish démarré
