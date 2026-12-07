@@ -25,7 +25,7 @@
   no_log: true
   notify: Redémarrer Redis
 
-- name: memcached accessible depuis le réseau (sessions PHP)
+- name: Memcached accessible depuis le réseau (sessions PHP)
   ansible.builtin.lineinfile:
     path: /etc/memcached.conf
     regexp: '^-l '
