@@ -9,7 +9,7 @@
 
 - name: Installer MariaDB et Bacula (directeur, stockage, console)
   ansible.builtin.apt:
-    name: [mariadb-server, python3-pymysql, bacula-director-mysql, bacula-sd, bacula-console]
+    name: [mariadb-server, python3-pymysql, bacula-director, bacula-director-mysql, bacula-sd, bacula-console]
     state: present
   environment:
     DEBIAN_FRONTEND: noninteractive
