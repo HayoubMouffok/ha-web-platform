@@ -53,7 +53,7 @@ SYSTEMCTL_URL=https://raw.githubusercontent.com/gdraheim/docker-systemctl-replac
 for h in "${HOSTS[@]}"; do
   if [ "$MODE" = nosystemd ]; then
     docker exec "$h" bash -c "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-apt curl >/dev/null \
-      && dpkg-divert --local --rename --add /bin/systemctl >/dev/null && dpkg-divert --local --rename --add /usr/bin/systemctl >/dev/null && curl -fsSL $SYSTEMCTL_URL -o /usr/bin/systemctl && chmod +x /usr/bin/systemctl && mkdir -p /run/systemd/system \
+      && dpkg-divert --local --rename --add /bin/systemctl >/dev/null && dpkg-divert --local --rename --add /usr/bin/systemctl >/dev/null && curl -fsSL $SYSTEMCTL_URL -o /usr/bin/systemctl && chmod +x /usr/bin/systemctl && mkdir -p /run/systemd/system && printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod +x /usr/sbin/policy-rc.d \
       && for s in mariadb haproxy php8.2-fpm redis-server rabbitmq-server elasticsearch; do mkdir -p /etc/systemd/system/\$s.service.d \
            && printf '[Service]\nType=simple\n' > /etc/systemd/system/\$s.service.d/lab.conf; done"
     continue
