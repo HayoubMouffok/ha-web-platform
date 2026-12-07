@@ -1,0 +1,50 @@
+---
+- name: Installer Bind
+  ansible.builtin.apt:
+    name: [bind9, bind9-utils]
+    state: present
+
+- name: Dossier d'exécution de Bind, utile hors systemd
+  ansible.builtin.file:
+    path: /run/named
+    state: directory
+    owner: bind
+    group: bind
+    mode: "0775"
+
+- name: Options (serveur faisant autorité, pas de récursion)
+  ansible.builtin.template:
+    src: named.conf.options.j2
+    dest: /etc/bind/named.conf.options
+    owner: root
+    group: bind
+    mode: "0644"
+    validate: named-checkconf %s
+  notify: Recharger Bind
+
+- name: Déclaration de la zone
+  ansible.builtin.copy:
+    content: |
+      // Géré par Ansible
+      zone "{{ dns_zone }}" { type master; file "/etc/bind/db.{{ dns_zone }}"; };
+    dest: /etc/bind/named.conf.local
+    owner: root
+    group: bind
+    mode: "0644"
+  notify: Recharger Bind
+
+- name: Zone générée depuis l'inventaire Ansible
+  ansible.builtin.template:
+    src: zone.j2
+    dest: "/etc/bind/db.{{ dns_zone }}"
+    owner: root
+    group: bind
+    mode: "0644"
+    validate: "named-checkzone {{ dns_zone }} %s"
+  notify: Recharger Bind
+
+- name: Bind démarré
+  ansible.builtin.systemd:
+    name: named
+    state: started
+    enabled: true

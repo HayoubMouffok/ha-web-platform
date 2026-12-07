@@ -64,3 +64,20 @@ done
 
 # 11. Application Java derrière HAProxy
 c "$URL/java/" | grep -q Tomcat && ok "Application Java (Tomcat) routée par HAProxy sur /java" || ko "Tomcat"
+
+# --- Étape 3 : sécurité et services d'infrastructure ---
+
+# 12. DNS interne : la zone est générée depuis l'inventaire
+ip_web1=$(docker inspect -f '{{(index .NetworkSettings.Networks "platform").IPAddress}}' web1)
+[ "$(docker exec web1 dig +short @infra1 web1.lab.internal)" = "$ip_web1" ] && ok "DNS Bind : web1.lab.internal résout vers $ip_web1" || ko "DNS"
+
+# 13. Pare-feu : la base n'accepte que les serveurs web et l'autre base
+docker exec web1 nc -z -w 2 db1 3306 && ok "Pare-feu : web1 → db1:3306 autorisé" || ko "pare-feu (web1 vers db1)"
+if docker exec lb1 nc -z -w 2 db1 3306; then ko "pare-feu : lb1 atteint db1:3306"; else ok "Pare-feu : lb1 → db1:3306 bloqué"; fi
+if docker exec lb1 nc -z -w 2 svc1 6379; then ko "pare-feu : lb1 atteint Redis"; else ok "Pare-feu : lb1 → Redis bloqué"; fi
+
+# 14. SFTP : dépôt par clé, en chroot, sans shell
+docker exec infra1 cat /root/cles-sftp/client1 | docker exec -i web1 sh -c 'cat > /tmp/cle && chmod 600 /tmp/cle'
+docker exec web1 sh -c 'echo "facture de test" > /tmp/facture.txt && echo "put /tmp/facture.txt" | sftp -q -b - -i /tmp/cle -o StrictHostKeyChecking=no client1@infra1' >/dev/null
+docker exec infra1 test -f /srv/sftp/client1/depot/facture.txt && ok "SFTP : fichier déposé par clé dans le chroot du client" || ko "dépôt SFTP"
+if docker exec web1 timeout 10 ssh -i /tmp/cle -o StrictHostKeyChecking=no -o BatchMode=yes client1@infra1 id 2>/dev/null | grep -q uid; then ko "SFTP : un shell est possible"; else ok "SFTP : aucun shell pour le client"; fi

@@ -3,6 +3,10 @@
   hosts: all
   roles: [common]
 
+- name: DNS interne et dépôt SFTP
+  hosts: infra
+  roles: [dns, sftp]
+
 - name: Bases de données MariaDB (primaire + réplique)
   hosts: db
   serial: 1
@@ -27,3 +31,7 @@
 - name: Répartition de charge et cache
   hosts: lb
   roles: [varnish, haproxy]
+
+- name: Pare-feu (ferm) sur toutes les machines
+  hosts: all
+  roles: [firewall]

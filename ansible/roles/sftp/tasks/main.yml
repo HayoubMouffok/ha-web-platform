@@ -1,0 +1,91 @@
+---
+- name: Installer OpenSSH
+  ansible.builtin.apt:
+    name: openssh-server
+    state: present
+
+- name: Dossier d'exécution de sshd, utile hors systemd
+  ansible.builtin.file:
+    path: /run/sshd
+    state: directory
+    mode: "0755"
+
+- name: Groupe des clients SFTP
+  ansible.builtin.group:
+    name: sftpclients
+
+- name: Comptes clients (sans shell)
+  ansible.builtin.user:
+    name: "{{ item }}"
+    group: sftpclients
+    shell: /usr/sbin/nologin
+    home: "/srv/sftp/{{ item }}"
+    create_home: false
+  loop: "{{ sftp_clients }}"
+
+- name: Racine du chroot (appartient à root, exigence d'OpenSSH)
+  ansible.builtin.file:
+    path: "/srv/sftp/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ sftp_clients }}"
+
+- name: Dossier de dépôt du client
+  ansible.builtin.file:
+    path: "/srv/sftp/{{ item }}/depot"
+    state: directory
+    owner: "{{ item }}"
+    group: sftpclients
+    mode: "0750"
+  loop: "{{ sftp_clients }}"
+
+- name: Dossiers des clés
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /root/cles-sftp, mode: "0700" }
+    - { path: /etc/ssh/authorized_keys, mode: "0755" }
+
+- name: Clé du lab pour chaque client (en production, fournie par le client)
+  community.crypto.openssh_keypair:
+    path: "/root/cles-sftp/{{ item }}"
+    type: ed25519
+  loop: "{{ sftp_clients }}"
+  register: sftp_keys
+
+- name: Clé autorisée
+  ansible.posix.authorized_key:
+    user: "{{ item.item }}"
+    key: "{{ item.public_key }}"
+    path: "/etc/ssh/authorized_keys/{{ item.item }}"
+    manage_dir: false
+  loop: "{{ sftp_keys.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: "Configuration sshd : SFTP seul, chroot, clés uniquement"
+  ansible.builtin.copy:
+    content: |
+      # Géré par Ansible
+      PasswordAuthentication no
+      PermitRootLogin no
+      AuthorizedKeysFile /etc/ssh/authorized_keys/%u .ssh/authorized_keys
+      Match Group sftpclients
+          ChrootDirectory /srv/sftp/%u
+          ForceCommand internal-sftp -d /depot
+          AllowTcpForwarding no
+          X11Forwarding no
+    dest: /etc/ssh/sshd_config.d/60-sftp.conf
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Redémarrer sshd
+
+- name: Sshd démarré
+  ansible.builtin.systemd:
+    name: ssh
+    state: started
+    enabled: true

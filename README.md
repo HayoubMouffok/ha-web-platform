@@ -34,6 +34,9 @@ Une plateforme d'hébergement web comme on en exploite en infogérance : répart
 | Cache applicatif | le compteur de commandes est servi depuis Redis |
 | File de messages | 3 commandes publiées dans RabbitMQ sont indexées dans Elasticsearch par le worker |
 | Application Java | HAProxy route `/java` vers Tomcat |
+| DNS | `web1.lab.internal` résout vers l'adresse réelle de web1 (zone générée depuis l'inventaire) |
+| Pare-feu | web1 joint la base ; lb1 ne joint ni la base ni Redis |
+| SFTP | dépôt d'un fichier par clé dans le chroot du client, aucun shell possible |
 | Idempotence | un deuxième passage d'Ansible ne modifie rien |
 
 ## Rôles Ansible
@@ -47,6 +50,9 @@ Une plateforme d'hébergement web comme on en exploite en infogérance : répart
 | `services` | Redis (mot de passe), memcached, RabbitMQ (utilisateur à droits limités), worker Python en service systemd |
 | `search` | Elasticsearch 8 (dépôt officiel, nœud unique, mémoire limitée) |
 | `tomcat` | Tomcat 10 et une application JSP |
+| `dns` | Bind faisant autorité sur `lab.internal`, sans récursion, zone générée depuis l'inventaire |
+| `sftp` | OpenSSH en SFTP seul : chroot par client, clés uniquement, pas de shell |
+| `firewall` | ferm sur chaque machine : entrées refusées par défaut, ouvertures limitées aux machines qui en ont besoin |
 | `haproxy` | TLS, redirection HTTPS, HSTS, limite de 20 requêtes/s par IP, routage `/java` vers Tomcat, page de statistiques |
 
 Les mots de passe sont lus dans l'environnement : aucun secret dans le dépôt.
@@ -57,7 +63,7 @@ Prérequis : Docker, Ansible (`pip install ansible docker`). Sous Docker Desktop
 
 ```bash
 export APP_DB_PASSWORD='...' REPL_PASSWORD='...'
-bash scripts/lab-up.sh                                   # 8 machines Debian 12
+bash scripts/lab-up.sh                                   # 9 machines Debian 12
 ansible-galaxy collection install -r ansible/requirements.yml
 (cd ansible && ansible-playbook site.yml)
 bash tests/smoke.sh
@@ -69,4 +75,5 @@ Site : https://localhost:8443 · statistiques HAProxy : http://localhost:8404
 
 1. **Web et bases de données** ✅
 2. **Messagerie, cache et recherche** ✅ : RabbitMQ, Redis, memcached, Elasticsearch, Tomcat
-3. Sécurité, sauvegarde et supervision : pare-feu (Shorewall/FERM), Bareos, Zabbix et Centreon, SFTP, Bind
+3. **Sécurité et services d'infrastructure** ✅ : pare-feu ferm sur chaque machine, DNS Bind généré depuis l'inventaire, dépôt SFTP en chroot
+4. Sauvegarde et supervision : Bareos (avec test de restauration), Zabbix

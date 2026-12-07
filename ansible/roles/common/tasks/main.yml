@@ -1,7 +1,7 @@
 ---
 - name: Paquets de base
   ansible.builtin.apt:
-    name: [curl, ca-certificates, procps, iproute2, less]
+    name: [curl, ca-certificates, procps, iproute2, less, netcat-openbsd, openssh-client, dnsutils]
     state: present
     update_cache: true
     cache_valid_time: 3600

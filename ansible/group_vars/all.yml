@@ -13,3 +13,6 @@ app_host: app1
 redis_password: "{{ lookup('env', 'REDIS_PASSWORD') | default(app_db_password ~ '-redis', true) }}"
 mq_user: app
 mq_password: "{{ lookup('env', 'MQ_PASSWORD') | default(app_db_password ~ '-mq', true) }}"
+infra_host: infra1
+dns_zone: lab.internal
+sftp_clients: [client1]

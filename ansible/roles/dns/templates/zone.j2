@@ -1,0 +1,10 @@
+; {{ ansible_managed }}
+$TTL 300
+@   IN SOA {{ inventory_hostname }}.{{ dns_zone }}. admin.{{ dns_zone }}. (
+        {{ (groups['all'] | sort | map('extract', hostvars, ['ansible_default_ipv4', 'address']) | join(',') | hash('md5'))[:7] | int(base=16) }} ; série : empreinte des adresses, change seulement si elles changent
+        3600 600 86400 300 )
+    IN NS {{ inventory_hostname }}.{{ dns_zone }}.
+{% for h in groups['all'] | sort %}
+{{ '%-8s' | format(h) }} IN A {{ hostvars[h].ansible_default_ipv4.address }}
+{% endfor %}
+www      IN CNAME lb1

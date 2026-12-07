@@ -1,0 +1,5 @@
+---
+- name: Recharger Bind
+  ansible.builtin.systemd:
+    name: named
+    state: restarted

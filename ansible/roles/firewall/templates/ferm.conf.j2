@@ -1,0 +1,38 @@
+# {{ ansible_managed }}
+# Politique : tout est refusé en entrée, sauf ce qui est explicitement ouvert pour le rôle de la machine.
+# Seule la table filter est gérée : les règles NAT de Docker (DNS interne) restent intactes.
+{% set g = group_names %}
+@def $WEB = ({{ groups['web'] | join(' ') }});
+domain ip table filter {
+    chain INPUT {
+        policy DROP;
+        mod state state INVALID DROP;
+        mod state state (ESTABLISHED RELATED) ACCEPT;
+        interface lo ACCEPT;
+        proto icmp ACCEPT;
+{% if 'lb' in g %}
+        proto tcp dport (80 443 8404) ACCEPT;
+{% endif %}
+{% if 'web' in g %}
+        proto tcp dport 80 saddr @resolve({{ groups['lb'] | join(' ') }}) ACCEPT;
+{% endif %}
+{% if 'db' in g %}
+        proto tcp dport 3306 saddr @resolve(($WEB {{ groups['db'] | join(' ') }})) ACCEPT;
+{% endif %}
+{% if 'svc' in g %}
+        proto tcp dport (6379 11211 5672) saddr @resolve($WEB) ACCEPT;
+{% endif %}
+{% if 'search' in g %}
+        proto tcp dport 9200 saddr @resolve(($WEB {{ groups['svc'] | join(' ') }})) ACCEPT;
+{% endif %}
+{% if 'app' in g %}
+        proto tcp dport 8080 saddr @resolve({{ groups['lb'] | join(' ') }}) ACCEPT;
+{% endif %}
+{% if 'infra' in g %}
+        proto (tcp udp) dport 53 ACCEPT;
+        proto tcp dport 22 ACCEPT;
+{% endif %}
+    }
+    chain OUTPUT policy ACCEPT;
+    chain FORWARD policy DROP;
+}
