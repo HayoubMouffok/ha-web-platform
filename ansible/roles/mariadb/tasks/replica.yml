@@ -11,10 +11,17 @@
     primary_host: "{{ db_primary }}"
     primary_user: repl
     primary_password: "{{ repl_password }}"
-    primary_use_gtid: slave_pos
+    primary_use_gtid: replica_pos
     login_unix_socket: /run/mysqld/mysqld.sock
+  register: mariadb_change
+  failed_when: false
   no_log: true
   when: not mariadb_replica.Is_Replica | default(false)
+
+- name: Échec du branchement (message sans le mot de passe)
+  ansible.builtin.fail:
+    msg: "{{ mariadb_change.msg | default('erreur inconnue') | replace(repl_password, '****') }}"
+  when: mariadb_change.failed | default(false)
 
 - name: Démarrer la réplication
   ansible.mysql.mysql_replication:
