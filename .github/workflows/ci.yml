@@ -51,9 +51,9 @@ jobs:
       - name: Diagnostic en cas d'échec
         if: failure()
         run: |
-          for h in lb1 web1 web2 db1 db2; do
+          for h in lb1 web1 web2 db1 db2 svc1 search1 app1; do
             echo "::group::$h"; docker exec "$h" systemctl --failed --no-pager || true
-            docker exec "$h" journalctl -n 40 --no-pager -u varnish -u haproxy -u nginx -u mariadb || true; echo "::endgroup::"
+            docker exec "$h" journalctl -n 40 --no-pager -u varnish -u haproxy -u nginx -u mariadb -u commande-worker -u rabbitmq-server -u elasticsearch -u tomcat10 -u php8.2-fpm || true; echo "::endgroup::"
           done
       - name: Rapport
         if: always()

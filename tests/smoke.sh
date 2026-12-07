@@ -53,13 +53,14 @@ c "$URL/commande.php" >/dev/null
 c "$URL/commande.php" | grep -q '"source":"redis"' && ok "Compteur servi depuis le cache Redis" || ko "cache Redis"
 
 # 10. RabbitMQ -> worker -> Elasticsearch
-avant=$(c "$URL/recherche.php" | grep -oE '"indexees":[0-9]+' | cut -d: -f2)
-for _ in 1 2 3; do c -X POST "$URL/commande.php" >/dev/null; done
+nb_indexees() { c "$URL/recherche.php" | grep -oE '"indexees":[0-9]+' | cut -d: -f2 || echo 0; }
+avant=$(nb_indexees); avant=${avant:-0}
+for _ in 1 2 3; do c -X POST "$URL/commande.php"; echo; done
 for _ in $(seq 1 15); do
-  apres=$(c "$URL/recherche.php" | grep -oE '"indexees":[0-9]+' | cut -d: -f2)
+  apres=$(nb_indexees); apres=${apres:-0}
   [ $((apres - avant)) -ge 3 ] && break; sleep 2
 done
-[ $((apres - avant)) -ge 3 ] && ok "3 commandes passées par RabbitMQ et indexées dans Elasticsearch" || ko "chaîne RabbitMQ/Elasticsearch ($avant -> $apres)"
+[ $((apres - avant)) -ge 3 ] && ok "3 commandes passées par RabbitMQ et indexées dans Elasticsearch" || { c "$URL/recherche.php"; ko "chaîne RabbitMQ/Elasticsearch ($avant -> $apres)"; }
 
 # 11. Application Java derrière HAProxy
 c "$URL/java/" | grep -q Tomcat && ok "Application Java (Tomcat) routée par HAProxy sur /java" || ko "Tomcat"
