@@ -13,7 +13,13 @@ for h in "${HOSTS[@]}"; do
     --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock "$IMAGE" >/dev/null
 done
 for h in "${HOSTS[@]}"; do
-  until docker exec "$h" systemctl is-system-running 2>/dev/null | grep -qE 'running|degraded'; do sleep 1; done
+  for i in $(seq 1 60); do
+    docker exec "$h" systemctl is-system-running 2>/dev/null | grep -qE 'running|degraded' && break
+    if [ "$(docker inspect -f '{{.State.Running}}' "$h")" != true ] || [ "$i" -eq 60 ]; then
+      echo "La machine $h n'a pas démarré. Journal :"; docker logs "$h" 2>&1 | tail -n 20; exit 1
+    fi
+    sleep 2
+  done
   docker exec "$h" bash -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-apt >/dev/null'
 done
 docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
