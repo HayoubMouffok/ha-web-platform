@@ -17,7 +17,7 @@ c -o /dev/null "$URL/"
 c -D - -o /dev/null "$URL/" | grep -qi '^x-cache: HIT' && ok "Page d'accueil servie par le cache Varnish" || ko "cache Varnish"
 
 # 3. Répartition de charge entre les deux serveurs web
-servers=$(for _ in $(seq 1 6); do c "$URL/commande.php" | sed -E 's/.*"serveur":"([^"]+)".*/\1/'; done | sort -u | tr '\n' ' ')
+servers=$(for _ in $(seq 1 6); do c "$URL/commande.php" | grep -oE '"serveur":"[^"]+"' | cut -d'"' -f4; done | sort -u | tr '\n' ' ')
 [ "$(echo "$servers" | wc -w)" -eq 2 ] && ok "Charge répartie entre $servers" || ko "répartition ($servers)"
 
 # 4. Écriture sur le primaire, lecture sur la réplique
