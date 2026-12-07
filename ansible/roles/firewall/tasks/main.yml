@@ -9,6 +9,7 @@
     src: ferm.conf.j2
     dest: /etc/ferm/ferm.conf
     mode: "0644"
+    validate: ferm --noexec --lines %s
   notify: Appliquer le pare-feu
 
 - name: Ferm activé
