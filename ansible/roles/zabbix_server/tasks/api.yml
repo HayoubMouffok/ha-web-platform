@@ -35,7 +35,7 @@
           method: user.update
           id: 1
           auth: "{{ zabbix_server_login_defaut.json.result }}"
-          params: { userid: "1", current_passwd: zabbix, passwd: "{{ zabbix_admin_password }}" }
+          params: { userid: "1", passwd: "{{ zabbix_admin_password }}" }
       register: zabbix_server_pwd
       failed_when: false
       changed_when: true
