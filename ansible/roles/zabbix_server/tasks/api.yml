@@ -7,14 +7,14 @@
     method: POST
     body_format: json
     body: { jsonrpc: "2.0", method: user.login, id: 1, params: { username: Admin, password: "{{ zabbix_admin_password }}" } }
-  register: zabbix_login
-  until: zabbix_login.status == 200
+  register: zabbix_server_login
+  until: zabbix_server_login.status == 200
   retries: 20
   delay: 3
   no_log: true
 
 - name: "Premier passage : remplacer le mot de passe par défaut"
-  when: zabbix_login.json.result is not defined
+  when: zabbix_server_login.json.result is not defined
   block:
     - name: Connexion avec le mot de passe par défaut
       ansible.builtin.uri:
@@ -22,8 +22,8 @@
         method: POST
         body_format: json
         body: { jsonrpc: "2.0", method: user.login, id: 1, params: { username: Admin, password: zabbix } }
-      register: zabbix_login_defaut
-      failed_when: zabbix_login_defaut.json.result is not defined
+      register: zabbix_server_login_defaut
+      failed_when: zabbix_server_login_defaut.json.result is not defined
       no_log: true
 
     - name: Nouveau mot de passe administrateur
@@ -31,9 +31,14 @@
         url: http://localhost/api_jsonrpc.php
         method: POST
         body_format: json
-        body: { jsonrpc: "2.0", method: user.update, id: 1, auth: "{{ zabbix_login_defaut.json.result }}", params: { userid: "1", current_passwd: zabbix, passwd: "{{ zabbix_admin_password }}" } }
-      register: zabbix_pwd
-      failed_when: zabbix_pwd.json.error is defined
+        body:
+          jsonrpc: "2.0"
+          method: user.update
+          id: 1
+          auth: "{{ zabbix_server_login_defaut.json.result }}"
+          params: { userid: "1", current_passwd: zabbix, passwd: "{{ zabbix_admin_password }}" }
+      register: zabbix_server_pwd
+      failed_when: zabbix_server_pwd.json.error is defined
       changed_when: true
       no_log: true
 
@@ -43,12 +48,12 @@
         method: POST
         body_format: json
         body: { jsonrpc: "2.0", method: user.login, id: 1, params: { username: Admin, password: "{{ zabbix_admin_password }}" } }
-      register: zabbix_login
+      register: zabbix_server_login
       no_log: true
 
 - name: Jeton de l'API
   ansible.builtin.set_fact:
-    zabbix_token: "{{ zabbix_login.json.result }}"
+    zabbix_server_token: "{{ zabbix_server_login.json.result }}"
   no_log: true
 
 - name: Groupe, modèle et action existants
@@ -56,14 +61,14 @@
     url: http://localhost/api_jsonrpc.php
     method: POST
     body_format: json
-    body: { jsonrpc: "2.0", method: "{{ item.method }}", id: 1, auth: "{{ zabbix_token }}", params: "{{ item.params }}" }
+    body: { jsonrpc: "2.0", method: "{{ item.method }}", id: 1, auth: "{{ zabbix_server_token }}", params: "{{ item.params }}" }
   loop:
     - { method: hostgroup.get, params: { filter: { name: ["Linux servers"] }, output: [groupid] } }
     - { method: template.get, params: { filter: { host: ["Linux by Zabbix agent active"] }, output: [templateid] } }
     - { method: action.get, params: { filter: { name: ["Lab : enregistrement automatique"] }, output: [actionid] } }
   loop_control:
     label: "{{ item.method }}"
-  register: zabbix_objets
+  register: zabbix_server_objets
 
 - name: Action d'enregistrement automatique (métadonnée « lab »)
   ansible.builtin.uri:
@@ -74,16 +79,16 @@
       jsonrpc: "2.0"
       method: action.create
       id: 1
-      auth: "{{ zabbix_token }}"
+      auth: "{{ zabbix_server_token }}"
       params:
         name: "Lab : enregistrement automatique"
         eventsource: 2
         filter: { evaltype: 0, conditions: [{ conditiontype: 24, operator: 2, value: lab }] }
         operations:
           - { operationtype: 2 }
-          - { operationtype: 4, opgroup: [{ groupid: "{{ zabbix_objets.results[0].json.result[0].groupid }}" }] }
-          - { operationtype: 6, optemplate: [{ templateid: "{{ zabbix_objets.results[1].json.result[0].templateid }}" }] }
-  register: zabbix_action
-  failed_when: zabbix_action.json.error is defined
+          - { operationtype: 4, opgroup: [{ groupid: "{{ zabbix_server_objets.results[0].json.result[0].groupid }}" }] }
+          - { operationtype: 6, optemplate: [{ templateid: "{{ zabbix_server_objets.results[1].json.result[0].templateid }}" }] }
+  register: zabbix_server_action
+  failed_when: zabbix_server_action.json.error is defined
   changed_when: true
-  when: zabbix_objets.results[2].json.result | length == 0
+  when: zabbix_server_objets.results[2].json.result | length == 0

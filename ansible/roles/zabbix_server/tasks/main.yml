@@ -94,12 +94,12 @@
     echo "php$v-fpm" > /run/zabbix/php-fpm-service
   args:
     executable: /bin/bash
-  register: zabbix_php
-  changed_when: "'modifie' in zabbix_php.stdout"
+  register: zabbix_server_php
+  changed_when: "'modifie' in zabbix_server_php.stdout"
 
 - name: Service PHP-FPM installé
   ansible.builtin.command: cat /run/zabbix/php-fpm-service
-  register: zabbix_fpm
+  register: zabbix_server_fpm
   changed_when: false
 
 - name: Site nginx de l'interface Zabbix
@@ -112,9 +112,9 @@
 - name: Services démarrés
   ansible.builtin.systemd:
     name: "{{ item }}"
-    state: "{{ 'restarted' if (item == zabbix_fpm.stdout and zabbix_php.changed) else 'started' }}"
+    state: "{{ 'restarted' if (item == zabbix_server_fpm.stdout and zabbix_server_php.changed) else 'started' }}"
     enabled: true
-  loop: ["{{ zabbix_fpm.stdout }}", nginx, zabbix-server]
+  loop: ["{{ zabbix_server_fpm.stdout }}", nginx, zabbix-server]
 
 - name: Appliquer la configuration
   ansible.builtin.meta: flush_handlers

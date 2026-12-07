@@ -7,6 +7,6 @@ server {
     location ~ /(conf|app|include|local)/ { deny all; }
     location ~ \.php$ {
         include snippets/fastcgi-php.conf;
-        fastcgi_pass unix:/run/php/{{ zabbix_fpm.stdout }}.sock;
+        fastcgi_pass unix:/run/php/{{ zabbix_server_fpm.stdout }}.sock;
     }
 }
