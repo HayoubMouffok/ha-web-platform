@@ -10,7 +10,7 @@
     state: directory
     owner: redis
     group: redis
-    mode: "0755"
+    mode: "2755"   # identique au RuntimeDirectoryMode du paquet Debian
 
 - name: Redis accessible depuis le réseau, protégé par mot de passe
   ansible.builtin.lineinfile:
