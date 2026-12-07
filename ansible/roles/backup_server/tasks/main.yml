@@ -20,9 +20,9 @@
     state: directory
     owner: "{{ item.owner }}"
     group: "{{ item.owner }}"
-    mode: "0750"
+    mode: "{{ item.mode | default('0750') }}"
   loop:
-    - { path: /run/mysqld, owner: mysql }
+    - { path: /run/mysqld, owner: mysql, mode: "0755" }
     - { path: /run/bacula, owner: bacula }
     - { path: /var/lib/bacula/volumes, owner: bacula }
     - { path: /var/log/bacula, owner: bacula }
