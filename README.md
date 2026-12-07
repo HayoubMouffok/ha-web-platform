@@ -37,6 +37,8 @@ Une plateforme d'hébergement web comme on en exploite en infogérance : répart
 | DNS | `web1.lab.internal` résout vers l'adresse réelle de web1 (zone générée depuis l'inventaire) |
 | Pare-feu | web1 joint la base ; lb1 ne joint ni la base ni Redis |
 | SFTP | dépôt d'un fichier par clé dans le chroot du client, aucun shell possible |
+| Supervision | API Zabbix joignable, mot de passe par défaut remplacé, toutes les machines enregistrées automatiquement, mesures remontées |
+| Sauvegarde | Bacula sauvegarde l'application de web1 ; un fichier supprimé est restauré à l'identique (empreinte SHA1) ; export MariaDB de db1 sauvegardé |
 | Idempotence | un deuxième passage d'Ansible ne modifie rien |
 
 ## Rôles Ansible
@@ -53,6 +55,8 @@ Une plateforme d'hébergement web comme on en exploite en infogérance : répart
 | `dns` | Bind faisant autorité sur `lab.internal`, sans récursion, zone générée depuis l'inventaire |
 | `sftp` | OpenSSH en SFTP seul : chroot par client, clés uniquement, pas de shell |
 | `firewall` | ferm sur chaque machine : entrées refusées par défaut, ouvertures limitées aux machines qui en ont besoin |
+| `zabbix_server` / `zabbix_agent` | Zabbix 6 (MariaDB, nginx) ; agents en mode actif, enregistrement automatique par métadonnées, configuration par l'API |
+| `backup_server` / `backup_client` | Bacula : directeur, stockage sur disque, catalogue MariaDB ; clients sur web1 et db1, export `mysqldump` cohérent avant sauvegarde |
 | `haproxy` | TLS, redirection HTTPS, HSTS, limite de 20 requêtes/s par IP, routage `/java` vers Tomcat, page de statistiques |
 
 Les mots de passe sont lus dans l'environnement : aucun secret dans le dépôt.
@@ -63,17 +67,17 @@ Prérequis : Docker, Ansible (`pip install ansible docker`). Sous Docker Desktop
 
 ```bash
 export APP_DB_PASSWORD='...' REPL_PASSWORD='...'
-bash scripts/lab-up.sh                                   # 9 machines Debian 12
+bash scripts/lab-up.sh                                   # 11 machines Debian 12
 ansible-galaxy collection install -r ansible/requirements.yml
 (cd ansible && ansible-playbook site.yml)
 bash tests/smoke.sh
 ```
 
-Site : https://localhost:8443 · statistiques HAProxy : http://localhost:8404
+Site : https://localhost:8443 · statistiques HAProxy : http://localhost:8404 · Zabbix : http://localhost:8081
 
 ## Feuille de route
 
 1. **Web et bases de données** ✅
 2. **Messagerie, cache et recherche** ✅ : RabbitMQ, Redis, memcached, Elasticsearch, Tomcat
 3. **Sécurité et services d'infrastructure** ✅ : pare-feu ferm sur chaque machine, DNS Bind généré depuis l'inventaire, dépôt SFTP en chroot
-4. Sauvegarde et supervision : Bareos (avec test de restauration), Zabbix
+4. **Sauvegarde et supervision** ✅ : Bacula avec test de restauration, Zabbix avec enregistrement automatique
