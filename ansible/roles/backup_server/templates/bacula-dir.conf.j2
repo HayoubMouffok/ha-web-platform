@@ -1,0 +1,74 @@
+# {{ ansible_managed }}
+Director {
+  Name = {{ inventory_hostname }}-dir
+  DIRport = 9101
+  DirAddress = 127.0.0.1
+  QueryFile = "/etc/bacula/scripts/query.sql"
+  WorkingDirectory = "/var/lib/bacula"
+  PidDirectory = "/run/bacula"
+  Maximum Concurrent Jobs = 10
+  Password = "{{ bacula_dir_password }}"
+  Messages = Daemon
+}
+
+Catalog {
+  Name = MyCatalog
+  dbname = "bacula"; DB Address = "localhost"; dbuser = "bacula"; dbpassword = "{{ bacula_db_password }}"
+}
+
+Storage {
+  Name = Fichiers
+  Address = {{ inventory_hostname }}
+  SDPort = 9103
+  Password = "{{ bacula_sd_password }}"
+  Device = Disque
+  Media Type = File
+}
+
+Pool {
+  Name = Fichiers
+  Pool Type = Backup
+  Recycle = yes
+  AutoPrune = yes
+  Volume Retention = 30 days
+  Maximum Volume Bytes = 1G
+  Maximum Volumes = 50
+  Label Format = "Volume-"
+}
+
+JobDefs {
+  Name = "DefaultJob"
+  Type = Backup
+  Level = Full
+  Storage = Fichiers
+  Pool = Fichiers
+  Messages = Standard
+  Priority = 10
+  Write Bootstrap = "/var/lib/bacula/%c.bsr"
+}
+
+Job {
+  Name = "Restauration"
+  Type = Restore
+  Client = {{ groups['backup_clients'][0] }}-fd
+  Storage = Fichiers
+  FileSet = "application-web"
+  Pool = Fichiers
+  Messages = Standard
+  Where = /tmp/restaurations
+}
+
+Messages {
+  Name = Standard
+  console = all, !skipped, !saved
+  append = "/var/log/bacula/bacula.log" = all, !skipped
+  catalog = all
+}
+
+Messages {
+  Name = Daemon
+  console = all, !skipped, !saved
+  append = "/var/log/bacula/bacula.log" = all, !skipped
+}
+
+@/etc/bacula/lab-dir.conf

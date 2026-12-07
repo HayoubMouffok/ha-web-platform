@@ -1,69 +1,79 @@
 ---
-- name: Base du catalogue (MariaDB locale)
+# Configuration écrite entièrement par Ansible (pas de dbconfig ni de fichiers générés par le paquet).
+- name: Catalogue créé par Ansible, pas par dbconfig
+  ansible.builtin.debconf:
+    name: bacula-director-mysql
+    question: bacula-director-mysql/dbconfig-install
+    vtype: boolean
+    value: "false"
+
+- name: Installer MariaDB et Bacula (directeur, stockage, console)
   ansible.builtin.apt:
-    name: [mariadb-server]
+    name: [mariadb-server, python3-pymysql, bacula-director-mysql, bacula-sd, bacula-console]
     state: present
+  environment:
+    DEBIAN_FRONTEND: noninteractive
 
-- name: Dossiers d'exécution, utiles hors systemd
+- name: Dossiers d'exécution et des volumes
   ansible.builtin.file:
-    path: /run/mysqld
+    path: "{{ item.path }}"
     state: directory
-    owner: mysql
-    group: mysql
-    mode: "0755"
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
+    mode: "0750"
+  loop:
+    - { path: /run/mysqld, owner: mysql }
+    - { path: /run/bacula, owner: bacula }
+    - { path: /var/lib/bacula/volumes, owner: bacula }
+    - { path: /var/log/bacula, owner: bacula }
 
-- name: MariaDB démarrée (dbconfig en a besoin pour créer le catalogue)
+- name: MariaDB démarrée
   ansible.builtin.systemd:
     name: mariadb
     state: started
     enabled: true
 
-- name: Installer Bacula (directeur, stockage, console)
-  ansible.builtin.apt:
-    name: [bacula-director-mysql, bacula-sd, bacula-console]
-    state: present
-  environment:
-    DEBIAN_FRONTEND: noninteractive
+- name: Base du catalogue
+  ansible.mysql.mysql_db:
+    name: bacula
+    login_unix_socket: /run/mysqld/mysqld.sock
 
-- name: Dossier d'exécution de Bacula, utile hors systemd
-  ansible.builtin.file:
-    path: /run/bacula
-    state: directory
-    owner: bacula
-    group: bacula
-    mode: "0755"
+- name: Utilisateur du catalogue
+  ansible.mysql.mysql_user:
+    name: bacula
+    host: localhost
+    password: "{{ bacula_db_password }}"
+    priv: "bacula.*:ALL"
+    login_unix_socket: /run/mysqld/mysqld.sock
+  no_log: true
 
-- name: Stockage joignable par les clients
-  ansible.builtin.lineinfile:
-    path: /etc/bacula/bacula-sd.conf
-    regexp: '^\s*SDAddress\s*='
-    line: "  SDAddress = 0.0.0.0"
-  notify: Redémarrer le stockage Bacula
+- name: Tables du catalogue (une seule fois)
+  ansible.builtin.shell: |
+    set -e
+    db_name=bacula /usr/share/bacula-director/make_mysql_tables
+    touch /var/lib/bacula/.catalogue-cree
+  args:
+    creates: /var/lib/bacula/.catalogue-cree
 
-- name: Adresse du stockage annoncée aux clients
-  ansible.builtin.replace:
-    path: /etc/bacula/bacula-dir.conf
-    regexp: 'Address = localhost'
-    replace: "Address = {{ inventory_hostname }}"
-  notify: Redémarrer le directeur Bacula
-
-- name: Clients, jeux de fichiers et tâches du lab
+- name: Configuration du directeur, du stockage et de la console
   ansible.builtin.template:
-    src: lab-dir.conf.j2
-    dest: /etc/bacula/lab-dir.conf
+    src: "{{ item.src }}"
+    dest: "/etc/bacula/{{ item.dest }}"
     owner: root
     group: bacula
     mode: "0640"
-  notify: Redémarrer le directeur Bacula
+  loop:
+    - { src: bacula-dir.conf.j2, dest: bacula-dir.conf }
+    - { src: lab-dir.conf.j2, dest: lab-dir.conf }
+    - { src: bacula-sd.conf.j2, dest: bacula-sd.conf }
+    - { src: bconsole.conf.j2, dest: bconsole.conf }
+  notify: [Redémarrer le directeur Bacula, Redémarrer le stockage Bacula]
 
-- name: Inclusion de la configuration du lab
-  ansible.builtin.lineinfile:
-    path: /etc/bacula/bacula-dir.conf
-    line: "@/etc/bacula/lab-dir.conf"
-  notify: Redémarrer le directeur Bacula
-
-- name: Vérifier la configuration du directeur
-  ansible.builtin.command: bacula-dir -t -c /etc/bacula/bacula-dir.conf
+- name: Vérifier la configuration du directeur et du stockage
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - bacula-dir -t -u bacula -g bacula -c /etc/bacula/bacula-dir.conf
+    - bacula-sd -t -c /etc/bacula/bacula-sd.conf
   changed_when: false
 
 - name: Services démarrés

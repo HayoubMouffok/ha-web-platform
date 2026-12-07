@@ -1,0 +1,30 @@
+# {{ ansible_managed }}
+Storage {
+  Name = {{ inventory_hostname }}-sd
+  SDPort = 9103
+  SDAddress = 0.0.0.0
+  WorkingDirectory = "/var/lib/bacula"
+  Pid Directory = "/run/bacula"
+  Maximum Concurrent Jobs = 10
+}
+
+Director {
+  Name = {{ inventory_hostname }}-dir
+  Password = "{{ bacula_sd_password }}"
+}
+
+Device {
+  Name = Disque
+  Media Type = File
+  Archive Device = /var/lib/bacula/volumes
+  LabelMedia = yes
+  Random Access = yes
+  AutomaticMount = yes
+  RemovableMedia = no
+  AlwaysOpen = no
+}
+
+Messages {
+  Name = Standard
+  director = {{ inventory_hostname }}-dir = all
+}

@@ -21,3 +21,6 @@ zabbix_db_password: "{{ lookup('env', 'ZABBIX_DB_PASSWORD') | default(app_db_pas
 zabbix_admin_password: "{{ lookup('env', 'ZABBIX_ADMIN_PASSWORD') | default(app_db_password ~ '-zbx', true) }}"
 backup_host: backup1
 bacula_fd_password: "{{ lookup('env', 'BACULA_FD_PASSWORD') | default(app_db_password ~ '-fd', true) }}"
+bacula_dir_password: "{{ lookup('env', 'BACULA_DIR_PASSWORD') | default(app_db_password ~ '-dir', true) }}"
+bacula_sd_password: "{{ lookup('env', 'BACULA_SD_PASSWORD') | default(app_db_password ~ '-sd', true) }}"
+bacula_db_password: "{{ lookup('env', 'BACULA_DB_PASSWORD') | default(app_db_password ~ '-bdb', true) }}"
