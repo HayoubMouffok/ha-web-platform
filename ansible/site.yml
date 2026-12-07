@@ -1,4 +1,16 @@
 ---
+- name: Vérifier les mots de passe fournis
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: APP_DB_PASSWORD et REPL_PASSWORD doivent être exportés
+      ansible.builtin.assert:
+        that:
+          - lookup('env', 'APP_DB_PASSWORD') | length > 0
+          - lookup('env', 'REPL_PASSWORD') | length > 0
+        fail_msg: "Exportez APP_DB_PASSWORD et REPL_PASSWORD avant de lancer le playbook."
+        quiet: true
+
 - name: Socle commun
   hosts: all
   roles: [common]
