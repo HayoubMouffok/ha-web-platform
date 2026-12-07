@@ -24,7 +24,6 @@
         body: { jsonrpc: "2.0", method: user.login, id: 1, params: { username: Admin, password: zabbix } }
       register: zabbix_server_login_defaut
       failed_when: zabbix_server_login_defaut.json.result is not defined
-      no_log: true
 
     - name: Nouveau mot de passe administrateur
       ansible.builtin.uri:

@@ -58,6 +58,8 @@
     - { key: DBName, value: zabbix }
     - { key: DBUser, value: zabbix }
     - { key: DBPassword, value: "{{ zabbix_db_password }}" }
+    # Zabbix 6.0 (Debian 12) ne connaît pas encore MariaDB 10.11 : version acceptée explicitement
+    - { key: AllowUnsupportedDBVersions, value: "1" }
   loop_control:
     label: "{{ item.key }}"
   no_log: true
