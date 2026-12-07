@@ -10,7 +10,7 @@ for h in "${HOSTS[@]}"; do
   ports=()
   [ "$h" = lb1 ] && ports=(-p 8080:80 -p 8443:443 -p 8404:8404)
   docker run -d --name "$h" --hostname "$h" --network "$NET" "${ports[@]}" \
-    --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock "$IMAGE" >/dev/null
+    --privileged --cgroupns=private --tmpfs /run --tmpfs /run/lock "$IMAGE" >/dev/null
 done
 for h in "${HOSTS[@]}"; do
   for i in $(seq 1 60); do
