@@ -12,6 +12,10 @@ run() { # nom mode
   local h=$1 mode=$2 ports=() cg=()
   [ "$h" = lb1 ] && ports=(-p 8080:80 -p 8443:443 -p 8404:8404)
   case $mode in
+    nosystemd)
+      docker rm -f "$h" >/dev/null 2>&1 || true
+      docker run -d --name "$h" --hostname "$h" --network "$NET" "${ports[@]}" debian:12 sleep infinity >/dev/null
+      return ;;
     host) cg=(--cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw) ;;
     private) cg=(--cgroupns=private) ;;
     private-rw) cg=(--cgroupns=private -v /sys/fs/cgroup:/sys/fs/cgroup:rw) ;;
@@ -37,13 +41,21 @@ for m in host private private-rw; do
   echo "Mode $m : échec"; docker logs lb1 2>&1 | tail -n 6
 done
 if [ -z "$MODE" ]; then
-  echo "systemd ne démarre dans aucun mode (voir les journaux ci-dessus)."; exit 1
+  # Dernier recours (Docker Desktop) : pas de vrai systemd, mais docker-systemctl-replacement,
+  # un systemctl en Python conçu pour tester Ansible dans des conteneurs.
+  MODE=nosystemd
 fi
 echo "Mode cgroup retenu : $MODE"
 for h in "${HOSTS[@]}"; do
-  [ "$h" = lb1 ] || run "$h" "$MODE"
+  [ "$h" = lb1 ] && [ "$MODE" != nosystemd ] || run "$h" "$MODE"
 done
+SYSTEMCTL_URL=https://raw.githubusercontent.com/gdraheim/docker-systemctl-replacement/master/files/docker/systemctl3.py
 for h in "${HOSTS[@]}"; do
+  if [ "$MODE" = nosystemd ]; then
+    docker exec "$h" bash -c "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-apt curl >/dev/null \
+      && curl -fsSL $SYSTEMCTL_URL -o /usr/bin/systemctl && chmod +x /usr/bin/systemctl && mkdir -p /run/systemd/system"
+    continue
+  fi
   booted "$h" || { echo "La machine $h n'a pas démarré :"; docker logs "$h" 2>&1 | tail -n 15; exit 1; }
   docker exec "$h" bash -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-apt >/dev/null'
 done
