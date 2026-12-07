@@ -36,6 +36,8 @@ jobs:
         run: |
           pip install --quiet ansible docker
           ansible-galaxy collection install -r ansible/requirements.yml >/dev/null
+      - name: Modules noyau du pare-feu (ferm utilise iptables legacy)
+        run: sudo modprobe -a ip_tables iptable_filter ip6_tables ip6table_filter
       - name: 1. Créer les 5 machines
         run: bash scripts/lab-up.sh
       - name: 2. Déployer avec Ansible
