@@ -55,7 +55,7 @@ jobs:
         run: |
           for h in lb1 web1 web2 db1 db2 svc1 search1 app1 infra1 mon1; do
             echo "::group::$h"; docker exec "$h" systemctl --failed --no-pager || true
-            docker exec "$h" sh -c 'tail -n 15 /var/log/zabbix/zabbix_server.log 2>/dev/null' || true
+            docker exec "$h" sh -c 'tail -n 15 /var/log/zabbix/zabbix_server.log 2>/dev/null; ls -la /usr/share/zabbix/conf /etc/zabbix /etc/zabbix/web 2>/dev/null; grep -rn "CONFIG_FILE_PATH\|zabbix.conf.php" /usr/share/zabbix/include/classes/core/*.php 2>/dev/null | head -5' || true
             docker exec "$h" journalctl -n 40 --no-pager -u varnish -u haproxy -u nginx -u mariadb -u commande-worker -u rabbitmq-server -u elasticsearch -u tomcat10 -u php8.2-fpm -u ferm -u ssh -u zabbix-server -u zabbix-agent || true; echo "::endgroup::"
           done
       - name: Rapport
