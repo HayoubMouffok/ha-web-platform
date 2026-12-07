@@ -19,6 +19,7 @@
     name: "{{ item }}"
     group: sftpclients
     shell: /usr/sbin/nologin
+    password: "*"   # aucun mot de passe utilisable, mais compte non verrouillé (sinon PAM refuse aussi les clés)
     home: "/srv/sftp/{{ item }}"
     create_home: false
   loop: "{{ sftp_clients }}"
