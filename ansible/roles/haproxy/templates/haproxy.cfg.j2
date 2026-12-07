@@ -23,11 +23,17 @@ frontend https
     stick-table type ip size 100k expire 30s store http_req_rate(1s)
     http-request track-sc0 src
     http-request deny deny_status 429 if { sc_http_req_rate(0) gt 20 }
+    acl java path_beg /java
+    use_backend tomcat if java
     default_backend cache
 
 backend cache
     option httpchk GET /health.php
     server varnish 127.0.0.1:6081 check
+
+backend tomcat
+    option httpchk GET /java/
+    server {{ app_host }} {{ app_host }}:8080 check
 
 frontend stats
     bind :8404

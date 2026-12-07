@@ -39,3 +39,27 @@ docker exec db2 mariadb -e 'SHOW SLAVE STATUS\G' | grep -q 'Slave_SQL_Running: Y
 
 # 7. La réplique refuse les écritures
 docker exec db2 mariadb -e 'SELECT @@read_only' -N | grep -q 1 && ok "Réplique en lecture seule" || ko "réplique en écriture"
+
+# --- Étape 2 : messagerie, cache, recherche, Java ---
+
+# 8. Sessions partagées : 4 visites réparties sur les deux serveurs, un seul compteur
+jar=$(mktemp)
+for _ in 1 2 3 4; do r=$(c -c "$jar" -b "$jar" "$URL/session.php"); done
+rm -f "$jar"
+echo "$r" | grep -q '"visites":4' && ok "Session PHP partagée (memcached) : 4 visites comptées sur web1 et web2" || ko "sessions ($r)"
+
+# 9. Cache Redis
+c "$URL/commande.php" >/dev/null
+c "$URL/commande.php" | grep -q '"source":"redis"' && ok "Compteur servi depuis le cache Redis" || ko "cache Redis"
+
+# 10. RabbitMQ -> worker -> Elasticsearch
+avant=$(c "$URL/recherche.php" | grep -oE '"indexees":[0-9]+' | cut -d: -f2)
+for _ in 1 2 3; do c -X POST "$URL/commande.php" >/dev/null; done
+for _ in $(seq 1 15); do
+  apres=$(c "$URL/recherche.php" | grep -oE '"indexees":[0-9]+' | cut -d: -f2)
+  [ $((apres - avant)) -ge 3 ] && break; sleep 2
+done
+[ $((apres - avant)) -ge 3 ] && ok "3 commandes passées par RabbitMQ et indexées dans Elasticsearch" || ko "chaîne RabbitMQ/Elasticsearch ($avant -> $apres)"
+
+# 11. Application Java derrière HAProxy
+c "$URL/java/" | grep -q Tomcat && ok "Application Java (Tomcat) routée par HAProxy sur /java" || ko "Tomcat"

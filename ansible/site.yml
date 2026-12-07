@@ -8,6 +8,18 @@
   serial: 1
   roles: [mariadb]
 
+- name: Cache, sessions et file de messages (Redis, memcached, RabbitMQ)
+  hosts: svc
+  roles: [services]
+
+- name: Moteur de recherche (Elasticsearch)
+  hosts: search
+  roles: [search]
+
+- name: Application Java (Tomcat)
+  hosts: app
+  roles: [tomcat]
+
 - name: Serveurs web nginx + PHP-FPM
   hosts: web
   roles: [web]

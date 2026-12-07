@@ -1,0 +1,87 @@
+---
+- name: Installer Redis, memcached, RabbitMQ et le worker Python
+  ansible.builtin.apt:
+    name: [redis-server, memcached, rabbitmq-server, python3-pika]
+    state: present
+
+- name: Dossier d'exécution de Redis, utile hors systemd
+  ansible.builtin.file:
+    path: /run/redis
+    state: directory
+    owner: redis
+    group: redis
+    mode: "0755"
+
+- name: Redis accessible depuis le réseau, protégé par mot de passe
+  ansible.builtin.lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: "{{ item.re }}"
+    line: "{{ item.line }}"
+  loop:
+    - { re: '^bind ', line: 'bind 0.0.0.0' }
+    - { re: '^#? ?requirepass ', line: 'requirepass {{ redis_password }}' }
+  loop_control:
+    label: "{{ item.re }}"
+  no_log: true
+  notify: Redémarrer Redis
+
+- name: memcached accessible depuis le réseau (sessions PHP)
+  ansible.builtin.lineinfile:
+    path: /etc/memcached.conf
+    regexp: '^-l '
+    line: '-l 0.0.0.0'
+  notify: Redémarrer memcached
+
+- name: Services démarrés
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: [redis-server, memcached, rabbitmq-server]
+
+- name: Appliquer la configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: RabbitMQ prêt
+  ansible.builtin.wait_for:
+    port: 5672
+    timeout: 120
+
+- name: Utilisateur RabbitMQ de l'application
+  community.rabbitmq.rabbitmq_user:
+    user: "{{ mq_user }}"
+    password: "{{ mq_password }}"
+    vhost: /
+    configure_priv: "^commandes$"
+    read_priv: "^commandes$"
+    write_priv: "^(commandes|amq\\.default)$"
+    state: present
+  no_log: true
+
+- name: Worker (consomme la file et indexe dans Elasticsearch)
+  ansible.builtin.copy:
+    src: worker.py
+    dest: /usr/local/bin/commande-worker
+    mode: "0755"
+  notify: Redémarrer le worker
+
+- name: Configuration du worker (hors du code)
+  ansible.builtin.template:
+    src: worker.env.j2
+    dest: /etc/commande-worker.env
+    mode: "0600"
+  notify: Redémarrer le worker
+
+- name: Service du worker
+  ansible.builtin.template:
+    src: commande-worker.service.j2
+    dest: /etc/systemd/system/commande-worker.service
+    mode: "0644"
+  notify: Redémarrer le worker
+
+- name: Worker démarré
+  ansible.builtin.systemd:
+    name: commande-worker
+    state: started
+    enabled: true
+    daemon_reload: true

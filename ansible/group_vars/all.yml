@@ -7,3 +7,9 @@ repl_password: "{{ lookup('env', 'REPL_PASSWORD') | mandatory }}"
 db_primary: db1
 db_replica: db2
 web_servers: "{{ groups['web'] }}"
+svc_host: svc1
+search_host: search1
+app_host: app1
+redis_password: "{{ lookup('env', 'REDIS_PASSWORD') | default(app_db_password ~ '-redis', true) }}"
+mq_user: app
+mq_password: "{{ lookup('env', 'MQ_PASSWORD') | default(app_db_password ~ '-mq', true) }}"

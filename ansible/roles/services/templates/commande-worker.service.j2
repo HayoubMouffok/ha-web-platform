@@ -1,0 +1,16 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Worker des commandes (RabbitMQ vers Elasticsearch)
+After=network.target rabbitmq-server.service
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/commande-worker.env
+ExecStart=/usr/bin/python3 /usr/local/bin/commande-worker
+Restart=always
+RestartSec=3
+User=nobody
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

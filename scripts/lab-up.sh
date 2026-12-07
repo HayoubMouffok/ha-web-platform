@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Crée 5 machines Debian 12 avec systemd (conteneurs privilégiés), comme des VM :
+# Crée 8 machines Debian 12 avec systemd (conteneurs privilégiés), comme des VM :
 #   lb1 (HAProxy + Varnish), web1/web2 (nginx + PHP-FPM), db1/db2 (MariaDB primaire / réplique)
 # systemd dans un conteneur dépend de l'hôte : on essaie le mode cgroup « host » (Linux, CI),
 # puis le mode « private » (Docker Desktop sous Windows/macOS).
@@ -54,7 +54,7 @@ for h in "${HOSTS[@]}"; do
   if [ "$MODE" = nosystemd ]; then
     docker exec "$h" bash -c "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-apt curl >/dev/null \
       && dpkg-divert --local --rename --add /bin/systemctl >/dev/null && dpkg-divert --local --rename --add /usr/bin/systemctl >/dev/null && curl -fsSL $SYSTEMCTL_URL -o /usr/bin/systemctl && chmod +x /usr/bin/systemctl && mkdir -p /run/systemd/system \
-      && for s in mariadb haproxy php8.2-fpm; do mkdir -p /etc/systemd/system/\$s.service.d \
+      && for s in mariadb haproxy php8.2-fpm redis-server rabbitmq-server elasticsearch; do mkdir -p /etc/systemd/system/\$s.service.d \
            && printf '[Service]\nType=simple\n' > /etc/systemd/system/\$s.service.d/lab.conf; done"
     continue
   fi

@@ -1,7 +1,7 @@
 ---
 - name: Installer nginx et PHP-FPM
   ansible.builtin.apt:
-    name: [nginx, php-fpm, php-mysql]
+    name: [nginx, php-fpm, php-mysql, php-redis, php-memcached, php-amqp]
     state: present
 
 - name: Dossier d'exécution de PHP-FPM, utile hors systemd
@@ -31,6 +31,16 @@
     src: app/
     dest: /var/www/app/
     mode: "0644"
+
+- name: Sessions PHP partagées dans memcached
+  ansible.builtin.copy:
+    content: |
+      ; Géré par Ansible : sessions partagées entre web1 et web2
+      session.save_handler = memcached
+      session.save_path = "{{ svc_host }}:11211"
+    dest: "/etc/php/{{ web_php_version.stdout }}/fpm/conf.d/90-sessions.ini"
+    mode: "0644"
+  notify: Redémarrer PHP-FPM
 
 - name: Configuration de l'application (mots de passe hors du code)
   ansible.builtin.template:

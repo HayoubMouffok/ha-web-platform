@@ -3,3 +3,4 @@ collections:
   - name: community.docker
   - name: ansible.mysql
   - name: community.general
+  - name: community.rabbitmq

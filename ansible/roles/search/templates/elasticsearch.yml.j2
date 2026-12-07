@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+cluster.name: boutique
+node.name: {{ inventory_hostname }}
+path.data: /var/lib/elasticsearch
+path.logs: /var/log/elasticsearch
+network.host: 0.0.0.0
+discovery.type: single-node
+# Lab sur réseau privé : sécurité X-Pack désactivée. En production : TLS et authentification.
+xpack.security.enabled: false
+xpack.security.enrollment.enabled: false
+xpack.security.http.ssl.enabled: false
+xpack.security.transport.ssl.enabled: false

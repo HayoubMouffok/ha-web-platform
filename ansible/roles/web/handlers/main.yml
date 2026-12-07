@@ -3,3 +3,8 @@
   ansible.builtin.systemd:
     name: nginx
     state: reloaded
+
+- name: Redémarrer PHP-FPM
+  ansible.builtin.systemd:
+    name: "php{{ web_php_version.stdout }}-fpm"
+    state: restarted

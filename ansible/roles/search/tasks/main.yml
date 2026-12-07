@@ -1,0 +1,63 @@
+---
+- name: Prérequis du dépôt Elastic
+  ansible.builtin.apt:
+    name: [python3-debian, gnupg]
+    state: present
+
+- name: Dépôt Elastic 8.x
+  ansible.builtin.deb822_repository:
+    name: elastic
+    types: deb
+    uris: https://artifacts.elastic.co/packages/8.x/apt
+    suites: stable
+    components: main
+    signed_by: https://artifacts.elastic.co/GPG-KEY-elasticsearch
+
+- name: Installer Elasticsearch
+  ansible.builtin.apt:
+    name: elasticsearch
+    state: present
+    update_cache: true
+
+- name: Dossier d'exécution, utile hors systemd
+  ansible.builtin.file:
+    path: /run/elasticsearch
+    state: directory
+    owner: elasticsearch
+    group: elasticsearch
+    mode: "0755"
+
+- name: Configuration (nœud unique, réseau privé du lab)
+  ansible.builtin.template:
+    src: elasticsearch.yml.j2
+    dest: /etc/elasticsearch/elasticsearch.yml
+    owner: root
+    group: elasticsearch
+    mode: "0660"
+  notify: Redémarrer Elasticsearch
+
+- name: Mémoire JVM limitée à 512 Mo
+  ansible.builtin.copy:
+    content: "-Xms512m\n-Xmx512m\n"
+    dest: /etc/elasticsearch/jvm.options.d/heap.options
+    owner: root
+    group: elasticsearch
+    mode: "0660"
+  notify: Redémarrer Elasticsearch
+
+- name: Elasticsearch démarré
+  ansible.builtin.systemd:
+    name: elasticsearch
+    state: started
+    enabled: true
+
+- name: Appliquer la configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: Elasticsearch répond
+  ansible.builtin.uri:
+    url: http://localhost:9200/_cluster/health
+  register: search_health
+  until: search_health.status == 200
+  retries: 40
+  delay: 5

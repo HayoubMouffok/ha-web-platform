@@ -1,0 +1,31 @@
+---
+- name: Installer Tomcat 10
+  ansible.builtin.apt:
+    name: tomcat10
+    state: present
+
+- name: Dossier de l'application Java
+  ansible.builtin.file:
+    path: /var/lib/tomcat10/webapps/java
+    state: directory
+    mode: "0755"
+
+- name: Page JSP
+  ansible.builtin.copy:
+    src: index.jsp
+    dest: /var/lib/tomcat10/webapps/java/index.jsp
+    mode: "0644"
+
+- name: Tomcat démarré
+  ansible.builtin.systemd:
+    name: tomcat10
+    state: started
+    enabled: true
+
+- name: Tomcat répond
+  ansible.builtin.uri:
+    url: http://localhost:8080/java/
+  register: tomcat_page
+  until: tomcat_page.status == 200
+  retries: 30
+  delay: 3
