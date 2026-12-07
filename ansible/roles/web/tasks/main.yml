@@ -8,7 +8,7 @@
   ansible.builtin.shell: set -o pipefail && ls /etc/php | sort -V | tail -1
   args:
     executable: /bin/bash
-  register: php_version
+  register: web_php_version
   changed_when: false
 
 - name: Site nginx
@@ -37,4 +37,4 @@
     name: "{{ item }}"
     state: started
     enabled: true
-  loop: ["nginx", "php{{ php_version.stdout }}-fpm"]
+  loop: ["nginx", "php{{ web_php_version.stdout }}-fpm"]

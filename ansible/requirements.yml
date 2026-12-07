@@ -1,5 +1,5 @@
 ---
 collections:
   - name: community.docker
-  - name: community.mysql
+  - name: ansible.mysql
   - name: community.general

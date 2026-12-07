@@ -1,12 +1,12 @@
 ---
 - name: État de la réplication
-  community.mysql.mysql_replication:
+  ansible.mysql.mysql_replication:
     mode: getreplica
     login_unix_socket: /run/mysqld/mysqld.sock
-  register: replica
+  register: mariadb_replica
 
 - name: Brancher la réplique sur le primaire (GTID)
-  community.mysql.mysql_replication:
+  ansible.mysql.mysql_replication:
     mode: changeprimary
     primary_host: "{{ db_primary }}"
     primary_user: repl
@@ -14,10 +14,10 @@
     primary_use_gtid: slave_pos
     login_unix_socket: /run/mysqld/mysqld.sock
   no_log: true
-  when: not replica.Is_Replica | default(false)
+  when: not mariadb_replica.Is_Replica | default(false)
 
 - name: Démarrer la réplication
-  community.mysql.mysql_replication:
+  ansible.mysql.mysql_replication:
     mode: startreplica
     login_unix_socket: /run/mysqld/mysqld.sock
-  when: not replica.Is_Replica | default(false)
+  when: not mariadb_replica.Is_Replica | default(false)

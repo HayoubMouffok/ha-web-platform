@@ -1,11 +1,11 @@
 ---
 - name: Base applicative
-  community.mysql.mysql_db:
+  ansible.mysql.mysql_db:
     name: "{{ app_db_name }}"
     login_unix_socket: /run/mysqld/mysqld.sock
 
 - name: Table des commandes
-  community.mysql.mysql_query:
+  ansible.mysql.mysql_query:
     login_db: "{{ app_db_name }}"
     login_unix_socket: /run/mysqld/mysqld.sock
     query: >-
@@ -16,7 +16,7 @@
   changed_when: false
 
 - name: Utilisateur applicatif (accès depuis les serveurs web uniquement)
-  community.mysql.mysql_user:
+  ansible.mysql.mysql_user:
     name: "{{ app_db_user }}"
     host: "%"
     password: "{{ app_db_password }}"
@@ -25,7 +25,7 @@
   no_log: true
 
 - name: Utilisateur de réplication
-  community.mysql.mysql_user:
+  ansible.mysql.mysql_user:
     name: repl
     host: "%"
     password: "{{ repl_password }}"
