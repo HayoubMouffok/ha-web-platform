@@ -13,7 +13,7 @@
   delay: 3
   no_log: true
 
-- name: Premier passage : remplacer le mot de passe par défaut
+- name: "Premier passage : remplacer le mot de passe par défaut"
   when: zabbix_login.json.result is not defined
   block:
     - name: Connexion avec le mot de passe par défaut
