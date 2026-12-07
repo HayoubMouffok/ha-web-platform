@@ -1,0 +1,9 @@
+---
+# Mots de passe lus dans l'environnement : rien de secret dans le dépôt.
+app_db_name: boutique
+app_db_user: app
+app_db_password: "{{ lookup('env', 'APP_DB_PASSWORD') | mandatory }}"
+repl_password: "{{ lookup('env', 'REPL_PASSWORD') | mandatory }}"
+db_primary: db1
+db_replica: db2
+web_servers: "{{ groups['web'] }}"

@@ -1,0 +1,53 @@
+name: Plateforme web haute disponibilité
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint (shellcheck, yamllint, ansible-lint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck -x -P SCRIPTDIR scripts/*.sh tests/*.sh
+      - run: pip install --quiet yamllint ansible-lint ansible
+      - run: yamllint -d '{extends: relaxed, rules: {line-length: disable}}' ansible .github
+      - working-directory: ansible
+        run: ansible-galaxy collection install -r requirements.yml >/dev/null && ansible-lint
+
+  platform:
+    name: Déploiement Ansible et tests de panne
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APP_DB_PASSWORD: ${{ github.run_id }}-app
+      REPL_PASSWORD: ${{ github.run_id }}-repl
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer Ansible
+        run: |
+          pip install --quiet ansible docker
+          ansible-galaxy collection install -r ansible/requirements.yml >/dev/null
+      - name: 1. Créer les 5 machines
+        run: bash scripts/lab-up.sh
+      - name: 2. Déployer avec Ansible
+        working-directory: ansible
+        run: ansible-playbook site.yml
+      - name: 3. Idempotence (deuxième passage sans changement)
+        working-directory: ansible
+        run: |
+          ansible-playbook site.yml | tee /tmp/run2.log
+          if grep -qE 'changed=[1-9]|failed=[1-9]' /tmp/run2.log; then echo 'Le deuxième passage a modifié quelque chose'; exit 1; fi
+      - name: 4. Tests de bout en bout et pannes simulées
+        run: REPORT=/tmp/report.md bash tests/smoke.sh
+      - name: Rapport
+        if: always()
+        run: |
+          { echo "## Plateforme web haute disponibilité"; echo; cat /tmp/report.md 2>/dev/null || echo "non exécuté"; } >> "$GITHUB_STEP_SUMMARY"

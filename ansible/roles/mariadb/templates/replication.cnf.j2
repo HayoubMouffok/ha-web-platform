@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[mysqld]
+bind-address     = 0.0.0.0
+server_id        = {{ groups['db'].index(inventory_hostname) + 1 }}
+log_bin          = mysql-bin
+binlog_format    = ROW
+gtid_strict_mode = ON
+{% if inventory_hostname == db_replica %}
+read_only        = ON
+relay_log        = relay-bin
+{% endif %}

@@ -1,0 +1,11 @@
+---
+- name: Paquets de base
+  ansible.builtin.apt:
+    name: [curl, ca-certificates, procps, iproute2, less]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Fuseau horaire Europe/Paris
+  community.general.timezone:
+    name: Europe/Paris

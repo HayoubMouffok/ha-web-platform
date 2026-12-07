@@ -1,0 +1,30 @@
+# {{ ansible_managed }}
+vcl 4.1;
+import directors;
+
+probe sante {
+    .url = "/health.php";
+    .interval = 2s;
+    .timeout = 1s;
+    .window = 3;
+    .threshold = 2;
+}
+{% for w in web_servers %}
+backend {{ w }} { .host = "{{ w }}"; .port = "80"; .probe = sante; }
+{% endfor %}
+
+sub vcl_init {
+    new web = directors.round_robin();
+{% for w in web_servers %}
+    web.add_backend({{ w }});
+{% endfor %}
+}
+
+sub vcl_recv {
+    set req.backend_hint = web.backend();
+    if (req.method != "GET" && req.method != "HEAD") { return (pass); }
+}
+
+sub vcl_deliver {
+    set resp.http.X-Cache = (obj.hits > 0) ? "HIT" : "MISS";
+}

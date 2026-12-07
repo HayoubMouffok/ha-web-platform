@@ -1,0 +1,28 @@
+---
+- name: Installer HAProxy
+  ansible.builtin.apt:
+    name: [haproxy, openssl]
+    state: present
+
+- name: Certificat TLS du lab (autosigné)
+  ansible.builtin.shell: |
+    openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=boutique.lab" \
+      -keyout /etc/haproxy/lab.key -out /etc/haproxy/lab.crt
+    cat /etc/haproxy/lab.crt /etc/haproxy/lab.key > /etc/haproxy/lab.pem
+    chmod 600 /etc/haproxy/lab.pem /etc/haproxy/lab.key
+  args:
+    creates: /etc/haproxy/lab.pem
+
+- name: Configuration HAProxy
+  ansible.builtin.template:
+    src: haproxy.cfg.j2
+    dest: /etc/haproxy/haproxy.cfg
+    mode: "0644"
+    validate: haproxy -c -f %s
+  notify: Recharger HAProxy
+
+- name: HAProxy démarré
+  ansible.builtin.systemd:
+    name: haproxy
+    state: started
+    enabled: true

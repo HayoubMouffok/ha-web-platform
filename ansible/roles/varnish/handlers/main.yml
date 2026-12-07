@@ -1,0 +1,5 @@
+---
+- name: Redémarrer Varnish
+  ansible.builtin.systemd:
+    name: varnish
+    state: restarted

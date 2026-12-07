@@ -1,0 +1,5 @@
+---
+- name: Redémarrer MariaDB
+  ansible.builtin.systemd:
+    name: mariadb
+    state: restarted

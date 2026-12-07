@@ -1,0 +1,9 @@
+<?php
+// {{ ansible_managed }}
+return [
+    'primary' => '{{ db_primary }}',
+    'replica' => '{{ db_replica }}',
+    'db'      => '{{ app_db_name }}',
+    'user'    => '{{ app_db_user }}',
+    'pass'    => '{{ app_db_password }}',
+];

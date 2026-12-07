@@ -1,0 +1,40 @@
+---
+- name: Installer nginx et PHP-FPM
+  ansible.builtin.apt:
+    name: [nginx, php-fpm, php-mysql]
+    state: present
+
+- name: Version de PHP installée
+  ansible.builtin.shell: set -o pipefail && ls /etc/php | sort -V | tail -1
+  args:
+    executable: /bin/bash
+  register: php_version
+  changed_when: false
+
+- name: Site nginx
+  ansible.builtin.template:
+    src: site.conf.j2
+    dest: /etc/nginx/sites-available/default
+    mode: "0644"
+  notify: Recharger nginx
+
+- name: Application
+  ansible.builtin.copy:
+    src: app/
+    dest: /var/www/app/
+    mode: "0644"
+
+- name: Configuration de l'application (mots de passe hors du code)
+  ansible.builtin.template:
+    src: config.php.j2
+    dest: /var/www/app/config.php
+    owner: root
+    group: www-data
+    mode: "0640"
+
+- name: Services démarrés
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: ["nginx", "php{{ php_version.stdout }}-fpm"]

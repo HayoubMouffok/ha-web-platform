@@ -1,0 +1,34 @@
+---
+- name: Base applicative
+  community.mysql.mysql_db:
+    name: "{{ app_db_name }}"
+    login_unix_socket: /run/mysqld/mysqld.sock
+
+- name: Table des commandes
+  community.mysql.mysql_query:
+    login_db: "{{ app_db_name }}"
+    login_unix_socket: /run/mysqld/mysqld.sock
+    query: >-
+      CREATE TABLE IF NOT EXISTS commandes (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        serveur VARCHAR(64) NOT NULL,
+        cree_le TIMESTAMP DEFAULT CURRENT_TIMESTAMP)
+  changed_when: false
+
+- name: Utilisateur applicatif (accès depuis les serveurs web uniquement)
+  community.mysql.mysql_user:
+    name: "{{ app_db_user }}"
+    host: "%"
+    password: "{{ app_db_password }}"
+    priv: "{{ app_db_name }}.*:SELECT,INSERT,UPDATE,DELETE"
+    login_unix_socket: /run/mysqld/mysqld.sock
+  no_log: true
+
+- name: Utilisateur de réplication
+  community.mysql.mysql_user:
+    name: repl
+    host: "%"
+    password: "{{ repl_password }}"
+    priv: "*.*:REPLICATION SLAVE"
+    login_unix_socket: /run/mysqld/mysqld.sock
+  no_log: true

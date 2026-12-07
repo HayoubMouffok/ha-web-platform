@@ -1,0 +1,29 @@
+---
+- name: Installer MariaDB
+  ansible.builtin.apt:
+    name: [mariadb-server, python3-pymysql]
+    state: present
+
+- name: Configuration de réplication
+  ansible.builtin.template:
+    src: replication.cnf.j2
+    dest: /etc/mysql/mariadb.conf.d/60-replication.cnf
+    mode: "0644"
+  notify: Redémarrer MariaDB
+
+- name: Appliquer la configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: MariaDB démarré
+  ansible.builtin.systemd:
+    name: mariadb
+    state: started
+    enabled: true
+
+- name: Primaire
+  ansible.builtin.include_tasks: primary.yml
+  when: inventory_hostname == db_primary
+
+- name: Réplique
+  ansible.builtin.include_tasks: replica.yml
+  when: inventory_hostname == db_replica

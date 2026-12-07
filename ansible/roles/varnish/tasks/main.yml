@@ -1,0 +1,18 @@
+---
+- name: Installer Varnish
+  ansible.builtin.apt:
+    name: varnish
+    state: present
+
+- name: Configuration VCL (2 serveurs web, sondes de santé, répartition)
+  ansible.builtin.template:
+    src: default.vcl.j2
+    dest: /etc/varnish/default.vcl
+    mode: "0644"
+  notify: Redémarrer Varnish
+
+- name: Varnish démarré
+  ansible.builtin.systemd:
+    name: varnish
+    state: started
+    enabled: true

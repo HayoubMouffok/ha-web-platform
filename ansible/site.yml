@@ -1,0 +1,17 @@
+---
+- name: Socle commun
+  hosts: all
+  roles: [common]
+
+- name: Bases de données MariaDB (primaire + réplique)
+  hosts: db
+  serial: 1
+  roles: [mariadb]
+
+- name: Serveurs web nginx + PHP-FPM
+  hosts: web
+  roles: [web]
+
+- name: Répartition de charge et cache
+  hosts: lb
+  roles: [varnish, haproxy]

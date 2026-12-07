@@ -1,0 +1,5 @@
+---
+- name: Recharger HAProxy
+  ansible.builtin.systemd:
+    name: haproxy
+    state: reloaded
