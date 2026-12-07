@@ -11,7 +11,11 @@ docker network inspect "$NET" >/dev/null 2>&1 || docker network create "$NET" >/
 run() { # nom mode
   local h=$1 mode=$2 ports=() cg=()
   [ "$h" = lb1 ] && ports=(-p 8080:80 -p 8443:443 -p 8404:8404)
-  [ "$mode" = host ] && cg=(--cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw) || cg=(--cgroupns=private)
+  case $mode in
+    host) cg=(--cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw) ;;
+    private) cg=(--cgroupns=private) ;;
+    private-rw) cg=(--cgroupns=private -v /sys/fs/cgroup:/sys/fs/cgroup:rw) ;;
+  esac
   docker rm -f "$h" >/dev/null 2>&1 || true
   docker run -d -t --name "$h" --hostname "$h" --network "$NET" "${ports[@]}" --privileged "${cg[@]}" \
     --tmpfs /run --tmpfs /run/lock "$IMAGE" >/dev/null
@@ -27,7 +31,7 @@ booted() { # nom : attend systemd jusqu'à 60 s
 
 docker pull -q "$IMAGE" >/dev/null
 MODE=""
-for m in host private; do
+for m in host private private-rw; do
   run lb1 "$m"
   if booted lb1; then MODE=$m; break; fi
   echo "Mode $m : échec"; docker logs lb1 2>&1 | tail -n 6
