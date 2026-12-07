@@ -33,6 +33,12 @@
     mode: "0644"
   notify: Recharger Bind
 
+- name: Adresses des machines de l'inventaire
+  ansible.builtin.command: "getent hosts {{ item }}"
+  loop: "{{ groups['all'] | sort }}"
+  register: dns_hosts
+  changed_when: false
+
 - name: Zone générée depuis l'inventaire Ansible
   ansible.builtin.template:
     src: zone.j2

@@ -1,10 +1,11 @@
 ; {{ ansible_managed }}
+{% set entries = dns_hosts.results | map(attribute='stdout') | map('split') | list %}
 $TTL 300
 @   IN SOA {{ inventory_hostname }}.{{ dns_zone }}. admin.{{ dns_zone }}. (
-        {{ (groups['all'] | sort | map('extract', hostvars, ['ansible_facts', 'default_ipv4', 'address']) | join(',') | hash('md5'))[:7] | int(base=16) }} ; série : empreinte des adresses, change seulement si elles changent
+        {{ (entries | map('first') | join(',') | hash('md5'))[:7] | int(base=16) }} ; série : empreinte des adresses
         3600 600 86400 300 )
     IN NS {{ inventory_hostname }}.{{ dns_zone }}.
-{% for h in groups['all'] | sort %}
-{{ '%-8s' | format(h) }} IN A {{ hostvars[h].ansible_facts.default_ipv4.address }}
+{% for r in dns_hosts.results %}
+{{ '%-8s' | format(r.item) }} IN A {{ r.stdout.split()[0] }}
 {% endfor %}
 www      IN CNAME lb1
