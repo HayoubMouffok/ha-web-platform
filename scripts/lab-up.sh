@@ -30,9 +30,10 @@ MODE=""
 for m in host private; do
   run lb1 "$m"
   if booted lb1; then MODE=$m; break; fi
+  echo "Mode $m : échec"; docker logs lb1 2>&1 | tail -n 6
 done
 if [ -z "$MODE" ]; then
-  echo "systemd ne démarre dans aucun mode. Journal de lb1 :"; docker logs lb1 2>&1 | tail -n 15; exit 1
+  echo "systemd ne démarre dans aucun mode (voir les journaux ci-dessus)."; exit 1
 fi
 echo "Mode cgroup retenu : $MODE"
 for h in "${HOSTS[@]}"; do
