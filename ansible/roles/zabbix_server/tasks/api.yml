@@ -52,12 +52,12 @@
         method: POST
         body_format: json
         body: { jsonrpc: "2.0", method: user.login, id: 1, params: { username: Admin, password: "{{ zabbix_admin_password }}" } }
-      register: zabbix_server_login
+      register: zabbix_server_login_nouveau
       no_log: true
 
 - name: Jeton de l'API
   ansible.builtin.set_fact:
-    zabbix_server_token: "{{ zabbix_server_login.json.result }}"
+    zabbix_server_token: "{{ zabbix_server_login.json.result | default(zabbix_server_login_nouveau.json.result) }}"
   no_log: true
 
 - name: Groupe, modèle et action existants
