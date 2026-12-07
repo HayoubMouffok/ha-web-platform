@@ -12,6 +12,14 @@
     group: redis
     mode: "2755"   # identique au RuntimeDirectoryMode du paquet Debian
 
+- name: Dossier d'exécution de memcached, utile hors systemd
+  ansible.builtin.file:
+    path: /run/memcached
+    state: directory
+    owner: memcache
+    group: memcache
+    mode: "0755"
+
 - name: Redis accessible depuis le réseau, protégé par mot de passe
   ansible.builtin.lineinfile:
     path: /etc/redis/redis.conf
