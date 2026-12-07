@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Crée 9 machines Debian 12 avec systemd (conteneurs privilégiés), comme des VM :
+# Crée 10 machines Debian 12 avec systemd (conteneurs privilégiés), comme des VM :
 #   lb1 (HAProxy + Varnish), web1/web2 (nginx + PHP-FPM), db1/db2 (MariaDB primaire / réplique)
 # systemd dans un conteneur dépend de l'hôte : on essaie le mode cgroup « host » (Linux, CI),
 # puis le mode « private » (Docker Desktop sous Windows/macOS).
@@ -11,6 +11,7 @@ docker network inspect "$NET" >/dev/null 2>&1 || docker network create "$NET" >/
 run() { # nom mode
   local h=$1 mode=$2 ports=() cg=()
   [ "$h" = lb1 ] && ports=(-p 8080:80 -p 8443:443 -p 8404:8404)
+  [ "$h" = mon1 ] && ports=(-p 8081:80)
   case $mode in
     nosystemd)
       docker rm -f "$h" >/dev/null 2>&1 || true

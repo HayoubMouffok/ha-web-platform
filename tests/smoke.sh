@@ -81,3 +81,21 @@ docker exec infra1 cat /root/cles-sftp/client1 | docker exec -i web1 sh -c 'cat 
 docker exec web1 sh -c 'echo "facture de test" > /tmp/facture.txt && echo "put /tmp/facture.txt" | sftp -q -b - -i /tmp/cle -o StrictHostKeyChecking=no client1@infra1' >/dev/null || true
 docker exec infra1 test -f /srv/sftp/client1/depot/facture.txt && ok "SFTP : fichier déposé par clé dans le chroot du client" || ko "dépôt SFTP"
 if docker exec web1 timeout 10 ssh -i /tmp/cle -o StrictHostKeyChecking=no -o BatchMode=yes client1@infra1 id 2>/dev/null | grep -q uid; then ko "SFTP : un shell est possible"; else ok "SFTP : aucun shell pour le client"; fi
+
+# --- Étape 4 : supervision ---
+
+# 15. Zabbix : les 10 machines se sont enregistrées seules et remontent des données
+ZBX=http://localhost:8081/api_jsonrpc.php
+ZBX_PASS="${ZABBIX_ADMIN_PASSWORD:-${APP_DB_PASSWORD}-zbx}"
+zapi() { curl -s -H 'Content-Type: application/json' -d "$1" "$ZBX"; }
+jget() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
+jeton=$(zapi "{\"jsonrpc\":\"2.0\",\"method\":\"user.login\",\"id\":1,\"params\":{\"username\":\"Admin\",\"password\":\"$ZBX_PASS\"}}" | jget "d.get('result','')")
+[ -n "$jeton" ] && ok "Zabbix : API joignable, mot de passe par défaut remplacé" || ko "connexion à l'API Zabbix"
+for _ in $(seq 1 40); do
+  nb=$(zapi "{\"jsonrpc\":\"2.0\",\"method\":\"host.get\",\"id\":1,\"auth\":\"$jeton\",\"params\":{\"countOutput\":true}}" | jget "d['result']")
+  ping=$(zapi "{\"jsonrpc\":\"2.0\",\"method\":\"item.get\",\"id\":1,\"auth\":\"$jeton\",\"params\":{\"host\":\"web1\",\"search\":{\"key_\":\"agent.ping\"},\"output\":[\"lastvalue\"]}}" | jget "(d['result'] or [{}])[0].get('lastvalue','')")
+  [ "${nb:-0}" -ge 10 ] && [ "$ping" = 1 ] && break
+  sleep 5
+done
+[ "${nb:-0}" -ge 10 ] && ok "Zabbix : $nb machines enregistrées automatiquement" || ko "enregistrement Zabbix ($nb machines)"
+[ "$ping" = 1 ] && ok "Zabbix : web1 remonte ses mesures (agent.ping = 1)" || ko "mesures Zabbix (agent.ping=$ping)"

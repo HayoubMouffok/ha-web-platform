@@ -1,0 +1,32 @@
+---
+- name: Installer l'agent Zabbix
+  ansible.builtin.apt:
+    name: zabbix-agent
+    state: present
+
+- name: Dossier d'exécution, utile hors systemd
+  ansible.builtin.file:
+    path: /run/zabbix
+    state: directory
+    owner: zabbix
+    group: zabbix
+    mode: "0755"
+
+- name: Agent en mode actif, enregistré automatiquement (métadonnée « lab »)
+  ansible.builtin.lineinfile:
+    path: /etc/zabbix/zabbix_agentd.conf
+    regexp: "^#? ?{{ item.key }}="
+    line: "{{ item.key }}={{ item.value }}"
+  loop:
+    - { key: Server, value: "{{ mon_host }}" }
+    - { key: ServerActive, value: "{{ mon_host }}" }
+    - { key: Hostname, value: "{{ inventory_hostname }}" }
+    - { key: HostMetadata, value: lab }
+    - { key: RefreshActiveChecks, value: "60" }
+  notify: Redémarrer l'agent Zabbix
+
+- name: Agent démarré
+  ansible.builtin.systemd:
+    name: zabbix-agent
+    state: started
+    enabled: true

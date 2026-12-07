@@ -28,6 +28,10 @@ domain ip table filter {
 {% if 'app' in g %}
         proto tcp dport 8080 saddr @resolve({{ groups['lb'] | join(' ') }}) ACCEPT;
 {% endif %}
+{% if 'mon' in g %}
+        proto tcp dport 80 ACCEPT;
+        proto tcp dport 10051 saddr @resolve(({{ groups['all'] | join(' ') }})) ACCEPT;
+{% endif %}
 {% if 'infra' in g %}
         proto (tcp udp) dport 53 ACCEPT;
         proto tcp dport 22 ACCEPT;

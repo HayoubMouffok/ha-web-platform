@@ -1,0 +1,123 @@
+---
+- name: Installer Zabbix (serveur, interface web) et sa base
+  ansible.builtin.apt:
+    name: [zabbix-server-mysql, zabbix-frontend-php, php-fpm, php-mysql, nginx, mariadb-server, python3-pymysql]
+    state: present
+
+- name: Dossiers d'exécution, utiles hors systemd
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
+    mode: "0755"
+  loop:
+    - { path: /run/mysqld, owner: mysql }
+    - { path: /run/zabbix, owner: zabbix }
+    - { path: /run/php, owner: www-data }
+
+- name: MariaDB locale démarrée
+  ansible.builtin.systemd:
+    name: mariadb
+    state: started
+    enabled: true
+
+- name: Base Zabbix
+  ansible.mysql.mysql_db:
+    name: zabbix
+    encoding: utf8mb4
+    collation: utf8mb4_bin
+    login_unix_socket: /run/mysqld/mysqld.sock
+
+- name: Utilisateur de la base Zabbix
+  ansible.mysql.mysql_user:
+    name: zabbix
+    host: localhost
+    password: "{{ zabbix_db_password }}"
+    priv: "zabbix.*:ALL"
+    login_unix_socket: /run/mysqld/mysqld.sock
+  no_log: true
+
+- name: Schéma et données initiales (une seule fois)
+  ansible.builtin.shell: |
+    set -eo pipefail
+    d=/usr/share/zabbix-server-mysql
+    for f in schema images data; do zcat "$d/$f.sql.gz" | mysql zabbix; done
+    touch /var/lib/zabbix-schema-importe
+  args:
+    executable: /bin/bash
+    creates: /var/lib/zabbix-schema-importe
+
+- name: Configuration du serveur
+  ansible.builtin.lineinfile:
+    path: /etc/zabbix/zabbix_server.conf
+    regexp: "^#? ?{{ item.key }}="
+    line: "{{ item.key }}={{ item.value }}"
+  loop:
+    - { key: DBHost, value: localhost }
+    - { key: DBName, value: zabbix }
+    - { key: DBUser, value: zabbix }
+    - { key: DBPassword, value: "{{ zabbix_db_password }}" }
+  loop_control:
+    label: "{{ item.key }}"
+  no_log: true
+  notify: Redémarrer le serveur Zabbix
+
+- name: Dossier de configuration de l'interface web
+  ansible.builtin.file:
+    path: /etc/zabbix/web
+    state: directory
+    mode: "0755"
+
+- name: Configuration de l'interface web
+  ansible.builtin.template:
+    src: zabbix.conf.php.j2
+    dest: /etc/zabbix/web/zabbix.conf.php
+    owner: root
+    group: www-data
+    mode: "0640"
+
+- name: Lien attendu par l'interface web
+  ansible.builtin.file:
+    src: /etc/zabbix/web/zabbix.conf.php
+    dest: /usr/share/zabbix/conf/zabbix.conf.php
+    state: link
+    force: true
+
+- name: Réglages PHP exigés par Zabbix
+  ansible.builtin.shell: |
+    set -eo pipefail
+    v=$(ls /etc/php | sort -V | tail -1)
+    f=/etc/php/$v/fpm/conf.d/95-zabbix.ini
+    printf 'post_max_size = 16M\nmax_execution_time = 300\nmax_input_time = 300\ndate.timezone = Europe/Paris\n' > "$f.new"
+    if cmp -s "$f.new" "$f"; then rm "$f.new"; echo inchange; else mv "$f.new" "$f"; echo modifie; fi
+    echo "php$v-fpm" > /run/zabbix/php-fpm-service
+  args:
+    executable: /bin/bash
+  register: zabbix_php
+  changed_when: "'modifie' in zabbix_php.stdout"
+
+- name: Service PHP-FPM installé
+  ansible.builtin.command: cat /run/zabbix/php-fpm-service
+  register: zabbix_fpm
+  changed_when: false
+
+- name: Site nginx de l'interface Zabbix
+  ansible.builtin.template:
+    src: nginx-zabbix.conf.j2
+    dest: /etc/nginx/sites-available/default
+    mode: "0644"
+  notify: Recharger nginx (Zabbix)
+
+- name: Services démarrés
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: "{{ 'restarted' if (item == zabbix_fpm.stdout and zabbix_php.changed) else 'started' }}"
+    enabled: true
+  loop: ["{{ zabbix_fpm.stdout }}", nginx, zabbix-server]
+
+- name: Appliquer la configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: Enregistrement automatique des agents
+  ansible.builtin.include_tasks: api.yml

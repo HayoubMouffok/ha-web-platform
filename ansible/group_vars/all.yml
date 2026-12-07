@@ -16,3 +16,6 @@ mq_password: "{{ lookup('env', 'MQ_PASSWORD') | default(app_db_password ~ '-mq',
 infra_host: infra1
 dns_zone: lab.internal
 sftp_clients: [client1]
+mon_host: mon1
+zabbix_db_password: "{{ lookup('env', 'ZABBIX_DB_PASSWORD') | default(app_db_password ~ '-zbxdb', true) }}"
+zabbix_admin_password: "{{ lookup('env', 'ZABBIX_ADMIN_PASSWORD') | default(app_db_password ~ '-zbx', true) }}"

@@ -32,6 +32,14 @@
   hosts: lb
   roles: [varnish, haproxy]
 
+- name: Supervision Zabbix (serveur, base, interface web)
+  hosts: mon
+  roles: [zabbix_server]
+
+- name: Agent Zabbix sur toutes les machines
+  hosts: all
+  roles: [zabbix_agent]
+
 - name: Pare-feu (ferm) sur toutes les machines
   hosts: all
   roles: [firewall]

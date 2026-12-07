@@ -1,0 +1,10 @@
+---
+- name: Redémarrer le serveur Zabbix
+  ansible.builtin.systemd:
+    name: zabbix-server
+    state: restarted
+
+- name: Recharger nginx (Zabbix)
+  ansible.builtin.systemd:
+    name: nginx
+    state: reloaded
