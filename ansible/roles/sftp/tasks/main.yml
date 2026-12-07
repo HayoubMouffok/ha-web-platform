@@ -74,6 +74,8 @@
       # Géré par Ansible
       PasswordAuthentication no
       PermitRootLogin no
+      # Authentification par clé seulement : PAM inutile (et /run/nologin le bloque dans un conteneur)
+      UsePAM no
       AuthorizedKeysFile /etc/ssh/authorized_keys/%u .ssh/authorized_keys
     dest: /etc/ssh/sshd_config.d/60-durcissement.conf
     mode: "0644"
