@@ -16,3 +16,11 @@
     name: varnish
     state: started
     enabled: true
+
+- name: Appliquer la configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: Varnish répond sur le port 6081
+  ansible.builtin.wait_for:
+    port: 6081
+    timeout: 30

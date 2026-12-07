@@ -48,6 +48,13 @@ jobs:
           if grep -qE 'changed=[1-9]|failed=[1-9]' /tmp/run2.log; then echo 'Le deuxième passage a modifié quelque chose'; exit 1; fi
       - name: 4. Tests de bout en bout et pannes simulées
         run: REPORT=/tmp/report.md bash tests/smoke.sh
+      - name: Diagnostic en cas d'échec
+        if: failure()
+        run: |
+          for h in lb1 web1 web2 db1 db2; do
+            echo "::group::$h"; docker exec "$h" systemctl --failed --no-pager || true
+            docker exec "$h" journalctl -n 40 --no-pager -u varnish -u haproxy -u nginx -u mariadb || true; echo "::endgroup::"
+          done
       - name: Rapport
         if: always()
         run: |
