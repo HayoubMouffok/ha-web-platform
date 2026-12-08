@@ -35,6 +35,14 @@ backend tomcat
     option httpchk GET /java/
     server {{ app_host }} {{ app_host }}:8080 check
 
+# Console d'administration : réservée aux porteurs d'un certificat client émis par l'AC du lab (mTLS)
+frontend admin
+    bind :8405 ssl crt /etc/haproxy/lab.pem ca-file /etc/haproxy/pki/chaine.pem verify required
+    http-request set-header X-Client-CN %{+Q}[ssl_c_s_dn(cn)]
+    stats enable
+    stats uri /
+    stats admin if TRUE
+
 frontend stats
     bind :8404
     # Métriques au format Prometheus (exportateur intégré à HAProxy)

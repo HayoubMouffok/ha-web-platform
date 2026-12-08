@@ -15,9 +15,13 @@
   hosts: all
   roles: [common]
 
-- name: DNS interne et dépôt SFTP
+- name: DNS interne, dépôt SFTP et autorité de certification
   hosts: infra
-  roles: [dns, sftp]
+  roles: [dns, sftp, pki]
+
+- name: Confiance dans l'AC du lab sur toutes les machines
+  hosts: all
+  roles: [pki_confiance]
 
 - name: Bases de données MariaDB (primaire + réplique)
   hosts: db
@@ -42,7 +46,7 @@
 
 - name: Répartition de charge et cache
   hosts: lb
-  roles: [varnish, haproxy]
+  roles: [varnish, certificat, haproxy]
 
 - name: Sauvegarde Bacula (directeur, stockage)
   hosts: backup

@@ -1,0 +1,4 @@
+---
+- name: Mettre à jour les AC de confiance
+  ansible.builtin.command: update-ca-certificates
+  changed_when: true

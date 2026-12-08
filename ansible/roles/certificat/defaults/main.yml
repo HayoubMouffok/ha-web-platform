@@ -1,0 +1,8 @@
+---
+# Certificat serveur du site, émis par l'AC intermédiaire et renouvelé automatiquement
+certificat_nom: site
+certificat_dossier: /etc/haproxy/pki
+certificat_cn: boutique.lab
+certificat_san: ["DNS:boutique.lab", "DNS:{{ inventory_hostname }}", "DNS:localhost"]
+certificat_duree: "+90d"
+certificat_renouveler_avant: "+30d"

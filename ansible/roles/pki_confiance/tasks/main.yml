@@ -1,0 +1,14 @@
+---
+- name: Lire la racine de l'AC du lab
+  ansible.builtin.slurp:
+    src: /etc/pki-lab/racine/racine.crt
+  delegate_to: "{{ infra_host }}"
+  run_once: true
+  register: pki_confiance_racine
+
+- name: Racine de l'AC ajoutée au magasin de confiance de la machine
+  ansible.builtin.copy:
+    content: "{{ pki_confiance_racine.content | b64decode }}"
+    dest: /usr/local/share/ca-certificates/boutique-lab-racine.crt
+    mode: "0644"
+  notify: Mettre à jour les AC de confiance

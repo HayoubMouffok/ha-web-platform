@@ -10,14 +10,18 @@
     state: directory
     mode: "0755"
 
-- name: Certificat TLS du lab (autosigné)
+- name: Fichier PEM de HAProxy (certificat émis par l'AC du lab, chaîne et clé)
   ansible.builtin.shell: |
-    openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=boutique.lab" \
-      -keyout /etc/haproxy/lab.key -out /etc/haproxy/lab.crt
-    cat /etc/haproxy/lab.crt /etc/haproxy/lab.key > /etc/haproxy/lab.pem
-    chmod 600 /etc/haproxy/lab.pem /etc/haproxy/lab.key
+    set -e
+    cd /etc/haproxy/pki
+    cat site.crt chaine.pem site.key > lab.pem.tmp
+    if cmp -s lab.pem.tmp /etc/haproxy/lab.pem; then rm lab.pem.tmp; echo identique
+    else install -m 0600 lab.pem.tmp /etc/haproxy/lab.pem; rm lab.pem.tmp; echo modifie; fi
   args:
-    creates: /etc/haproxy/lab.pem
+    executable: /bin/bash
+  register: haproxy_pem
+  changed_when: "'modifie' in haproxy_pem.stdout"
+  notify: Recharger HAProxy
 
 - name: Configuration HAProxy
   ansible.builtin.template:

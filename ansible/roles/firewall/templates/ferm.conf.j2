@@ -14,6 +14,8 @@ domain ip table filter {
         proto tcp dport 9100 saddr @resolve(({{ groups['mon'] | join(' ') }})) ACCEPT;
 {% if 'lb' in g %}
         proto tcp dport (80 443 8404) ACCEPT;
+        # Console d'administration (mTLS) : depuis la machine d'administration uniquement
+        proto tcp dport 8405 saddr @resolve(({{ groups['infra'] | join(' ') }})) ACCEPT;
 {% endif %}
 {% if 'web' in g %}
         proto tcp dport 80 saddr @resolve(({{ (groups['lb'] + groups['mon']) | join(' ') }})) ACCEPT;

@@ -1,0 +1,6 @@
+---
+# Renouvellement du certificat du site. Lancé par la CI avec un délai de renouvellement
+# supérieur à la durée de validité, pour prouver que le renouvellement fonctionne de bout en bout.
+- name: Renouveler le certificat du site
+  hosts: lb
+  roles: [certificat, haproxy]

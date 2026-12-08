@@ -1,0 +1,80 @@
+---
+# La clé privée est générée sur la machine et ne la quitte jamais : seule la demande (CSR) part vers l'AC.
+- name: Bibliothèque cryptographique Python
+  ansible.builtin.apt:
+    name: python3-cryptography
+    state: present
+
+- name: Dossier des certificats
+  ansible.builtin.file:
+    path: "{{ certificat_dossier }}"
+    state: directory
+    mode: "0700"
+
+- name: Clé privée du service
+  community.crypto.openssl_privatekey:
+    path: "{{ certificat_dossier }}/{{ certificat_nom }}.key"
+    type: ECC
+    curve: secp256r1
+    mode: "0400"
+
+- name: Demande de certificat (CSR)
+  community.crypto.openssl_csr:
+    path: "{{ certificat_dossier }}/{{ certificat_nom }}.csr"
+    privatekey_path: "{{ certificat_dossier }}/{{ certificat_nom }}.key"
+    common_name: "{{ certificat_cn }}"
+    subject_alt_name: "{{ certificat_san }}"
+    extended_key_usage: [serverAuth]
+    key_usage: [digitalSignature]
+    mode: "0644"
+
+- name: Certificat actuel
+  ansible.builtin.stat:
+    path: "{{ certificat_dossier }}/{{ certificat_nom }}.crt"
+  register: certificat_actuel
+
+- name: Validité du certificat actuel dans 30 jours
+  community.crypto.x509_certificate_info:
+    path: "{{ certificat_dossier }}/{{ certificat_nom }}.crt"
+    valid_at:
+      renouvellement: "{{ certificat_renouveler_avant }}"
+  register: certificat_info
+  when: certificat_actuel.stat.exists
+
+- name: Lire la CSR et le certificat actuel
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop:
+    - "{{ certificat_dossier }}/{{ certificat_nom }}.csr"
+    - "{{ certificat_dossier }}/{{ certificat_nom }}.crt"
+  register: certificat_fichiers
+  when: item.endswith('.csr') or certificat_actuel.stat.exists
+
+- name: Signature par l'AC intermédiaire (renouvelée 30 jours avant l'expiration)
+  community.crypto.x509_certificate_pipe:
+    csr_content: "{{ certificat_fichiers.results[0].content | b64decode }}"
+    content: "{{ (certificat_fichiers.results[1].content | b64decode) if certificat_actuel.stat.exists else omit }}"
+    provider: ownca
+    ownca_path: /etc/pki-lab/intermediaire/intermediaire.crt
+    ownca_privatekey_path: /etc/pki-lab/intermediaire/intermediaire.key
+    ownca_not_after: "{{ certificat_duree }}"
+    force: "{{ certificat_actuel.stat.exists and not certificat_info.valid_at.renouvellement }}"
+  delegate_to: "{{ infra_host }}"
+  register: certificat_signe
+
+- name: Chaîne de l'AC
+  ansible.builtin.slurp:
+    src: /etc/pki-lab/chaine.pem
+  delegate_to: "{{ infra_host }}"
+  register: certificat_chaine
+
+- name: Certificat et chaîne installés
+  ansible.builtin.copy:
+    content: "{{ item.content }}"
+    dest: "{{ certificat_dossier }}/{{ item.dest }}"
+    mode: "0644"
+  loop:
+    - { dest: "{{ certificat_nom }}.crt", content: "{{ certificat_signe.certificate }}" }
+    - { dest: chaine.pem, content: "{{ certificat_chaine.content | b64decode }}" }
+  loop_control:
+    label: "{{ item.dest }}"

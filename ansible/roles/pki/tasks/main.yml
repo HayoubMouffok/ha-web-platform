@@ -1,0 +1,107 @@
+---
+# Autorité de certification interne à deux niveaux :
+# une racine (10 ans, ne signe que l'intermédiaire) et une intermédiaire (3 ans) qui signe les certificats.
+- name: Bibliothèque cryptographique Python
+  ansible.builtin.apt:
+    name: python3-cryptography
+    state: present
+
+- name: Dossiers de l'autorité de certification
+  ansible.builtin.file:
+    path: "{{ pki_dossier }}/{{ item }}"
+    state: directory
+    mode: "0700"
+  loop: [racine, intermediaire, clients]
+
+- name: Clés de la racine et de l'intermédiaire
+  community.crypto.openssl_privatekey:
+    path: "{{ pki_dossier }}/{{ item }}/{{ item }}.key"
+    type: ECC
+    curve: secp384r1
+    mode: "0400"
+  loop: [racine, intermediaire]
+
+- name: Demande de certificat de la racine
+  community.crypto.openssl_csr:
+    path: "{{ pki_dossier }}/racine/racine.csr"
+    privatekey_path: "{{ pki_dossier }}/racine/racine.key"
+    common_name: "{{ pki_organisation }} - AC racine"
+    organization_name: "{{ pki_organisation }}"
+    basic_constraints: ["CA:TRUE", "pathlen:1"]
+    basic_constraints_critical: true
+    key_usage: [keyCertSign, cRLSign]
+    key_usage_critical: true
+    use_common_name_for_san: false
+    mode: "0644"
+
+- name: Certificat autosigné de la racine (10 ans)
+  community.crypto.x509_certificate:
+    path: "{{ pki_dossier }}/racine/racine.crt"
+    csr_path: "{{ pki_dossier }}/racine/racine.csr"
+    privatekey_path: "{{ pki_dossier }}/racine/racine.key"
+    provider: selfsigned
+    selfsigned_not_after: "+3650d"
+    mode: "0644"
+
+- name: Demande de certificat de l'intermédiaire
+  community.crypto.openssl_csr:
+    path: "{{ pki_dossier }}/intermediaire/intermediaire.csr"
+    privatekey_path: "{{ pki_dossier }}/intermediaire/intermediaire.key"
+    common_name: "{{ pki_organisation }} - AC intermediaire"
+    organization_name: "{{ pki_organisation }}"
+    basic_constraints: ["CA:TRUE", "pathlen:0"]
+    basic_constraints_critical: true
+    key_usage: [keyCertSign, cRLSign]
+    key_usage_critical: true
+    use_common_name_for_san: false
+    mode: "0644"
+
+- name: Certificat de l'intermédiaire signé par la racine (3 ans)
+  community.crypto.x509_certificate:
+    path: "{{ pki_dossier }}/intermediaire/intermediaire.crt"
+    csr_path: "{{ pki_dossier }}/intermediaire/intermediaire.csr"
+    provider: ownca
+    ownca_path: "{{ pki_dossier }}/racine/racine.crt"
+    ownca_privatekey_path: "{{ pki_dossier }}/racine/racine.key"
+    ownca_not_after: "+1095d"
+    mode: "0644"
+
+- name: Chaîne de confiance (intermédiaire puis racine)
+  ansible.builtin.shell: |
+    set -e
+    cat {{ pki_dossier }}/intermediaire/intermediaire.crt {{ pki_dossier }}/racine/racine.crt > {{ pki_dossier }}/chaine.tmp
+    if cmp -s {{ pki_dossier }}/chaine.tmp {{ pki_dossier }}/chaine.pem; then rm {{ pki_dossier }}/chaine.tmp; echo identique
+    else mv {{ pki_dossier }}/chaine.tmp {{ pki_dossier }}/chaine.pem; chmod 0644 {{ pki_dossier }}/chaine.pem; echo modifie; fi
+  args:
+    executable: /bin/bash
+  register: pki_chaine
+  changed_when: "'modifie' in pki_chaine.stdout"
+
+# Certificat client de l'équipe d'exploitation : seul moyen d'ouvrir la console d'administration HAProxy (mTLS)
+- name: Clé du certificat client « exploitation »
+  community.crypto.openssl_privatekey:
+    path: "{{ pki_dossier }}/clients/exploitation.key"
+    type: ECC
+    curve: secp256r1
+    mode: "0400"
+
+- name: Demande du certificat client « exploitation »
+  community.crypto.openssl_csr:
+    path: "{{ pki_dossier }}/clients/exploitation.csr"
+    privatekey_path: "{{ pki_dossier }}/clients/exploitation.key"
+    common_name: exploitation
+    organization_name: "{{ pki_organisation }}"
+    extended_key_usage: [clientAuth]
+    key_usage: [digitalSignature]
+    use_common_name_for_san: false
+    mode: "0644"
+
+- name: Certificat client « exploitation » signé par l'intermédiaire (90 jours)
+  community.crypto.x509_certificate:
+    path: "{{ pki_dossier }}/clients/exploitation.crt"
+    csr_path: "{{ pki_dossier }}/clients/exploitation.csr"
+    provider: ownca
+    ownca_path: "{{ pki_dossier }}/intermediaire/intermediaire.crt"
+    ownca_privatekey_path: "{{ pki_dossier }}/intermediaire/intermediaire.key"
+    ownca_not_after: "+90d"
+    mode: "0644"

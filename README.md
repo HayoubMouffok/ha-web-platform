@@ -42,6 +42,7 @@ Une plateforme d'hébergement web comme on en exploite en infogérance : répart
 | Observabilité | Prometheus collecte les 11 machines, HAProxy et des sondes sur chaque serveur web |
 | SLO | disponibilité mesurée sur les requêtes HTTPS (objectif 99,5 %) ; une panne de Varnish provoque des 5xx et déclenche l'alerte de consommation rapide du budget d'erreur |
 | Alerting | nginx arrêté sur web1 : l'alerte « ServeurWebIndisponible » arrive dans Alertmanager |
+| PKI | le site est vérifié avec la racine de l'AC interne (sans `-k`) ; toutes les machines font confiance à l'AC ; la console d'administration HAProxy exige un certificat client (mTLS) ; le renouvellement automatique émet un nouveau certificat servi sans coupure |
 | Idempotence | un deuxième passage d'Ansible ne modifie rien |
 
 ## Rôles Ansible
@@ -61,6 +62,7 @@ Une plateforme d'hébergement web comme on en exploite en infogérance : répart
 | `zabbix_server` / `zabbix_agent` | Zabbix 6 (MariaDB, nginx) ; agents en mode actif, enregistrement automatique par métadonnées, configuration par l'API |
 | `backup_server` / `backup_client` | Bacula : directeur, stockage sur disque, catalogue MariaDB ; clients sur web1 et db1, export `mysqldump` cohérent avant sauvegarde |
 | `node_exporter` / `observability` | Prometheus, Alertmanager, sonde blackbox, Grafana ; SLO de disponibilité avec alertes multi-fenêtres sur le taux de consommation du budget d'erreur (méthode SRE de Google), règles testées par `promtool test rules`, tableau de bord provisionné |
+| `pki` / `pki_confiance` / `certificat` | AC interne à deux niveaux (racine 10 ans, intermédiaire 3 ans, clés ECC) ; racine ajoutée au magasin de confiance de chaque machine ; certificats de 90 jours dont la clé reste sur la machine (seule la CSR part vers l'AC), renouvelés 30 jours avant l'expiration ; certificat client pour la console d'administration en mTLS |
 | `haproxy` | TLS, redirection HTTPS, HSTS, limite de 20 requêtes/s par IP, routage `/java` vers Tomcat, page de statistiques |
 
 Les mots de passe sont lus dans l'environnement : aucun secret dans le dépôt.
@@ -86,3 +88,4 @@ Site : https://localhost:8443 · statistiques HAProxy : http://localhost:8404 ·
 3. **Sécurité et services d'infrastructure** ✅ : pare-feu ferm sur chaque machine, DNS Bind généré depuis l'inventaire, dépôt SFTP en chroot
 4. **Sauvegarde et supervision** ✅ : Bacula avec test de restauration, Zabbix avec enregistrement automatique
 5. **Observabilité et SLO** ✅ : Prometheus, Alertmanager, Grafana, SLO de disponibilité et alertes sur le budget d'erreur
+6. **PKI interne** ✅ : AC racine et intermédiaire, certificats renouvelés automatiquement, mTLS sur la console d'administration

@@ -143,3 +143,26 @@ docker exec lb1 systemctl start varnish
 # 20. Grafana : tableau de bord SLO provisionné
 GRAF_PASS="${GRAFANA_ADMIN_PASSWORD:-${APP_DB_PASSWORD}-graf}"
 curl -s -u "admin:$GRAF_PASS" "http://localhost:3000/api/search?query=SLO" | grep -q slo-plateforme && ok "Grafana : tableau de bord « SLO de la plateforme web » disponible" || ko "tableau de bord Grafana"
+
+# --- PKI interne ---
+
+# 21. Le site est vérifié avec la racine de l'AC du lab, sans désactiver la vérification (-k)
+docker exec infra1 cat /etc/pki-lab/racine/racine.crt > /tmp/racine-lab.crt
+code=$(curl -s --max-time 5 --cacert /tmp/racine-lab.crt --resolve boutique.lab:8443:127.0.0.1 -o /dev/null -w '%{http_code}' https://boutique.lab:8443/ || true)
+[ "$code" = 200 ] && ok "PKI : certificat du site vérifié par l'AC du lab (racine → intermédiaire → site)" || ko "vérification TLS ($code)"
+infos() { echo | openssl s_client -connect localhost:8443 -servername boutique.lab 2>/dev/null | openssl x509 -noout "$@"; }
+infos -issuer | grep -q "intermediaire" && infos -checkend 2592000 >/dev/null && ok "PKI : émis par l'intermédiaire, valide encore plus de 30 jours" || ko "émetteur ou validité du certificat"
+
+# 22. Toutes les machines font confiance à l'AC (magasin système)
+[ "$(docker exec web1 curl -s -o /dev/null -w '%{http_code}' https://lb1/)" = 200 ] && ok "PKI : web1 joint le site en HTTPS vérifié, sans configuration particulière" || ko "confiance dans l'AC sur web1"
+
+# 23. Console d'administration en mTLS : certificat client obligatoire
+P=/etc/pki-lab/clients
+docker exec infra1 curl -s --cert $P/exploitation.crt --key $P/exploitation.key https://lb1:8405/ | grep -qi statistics && ok "mTLS : console d'administration ouverte avec le certificat client « exploitation »" || ko "accès mTLS avec certificat"
+docker exec infra1 curl -s -o /dev/null https://lb1:8405/ && ko "mTLS : accès possible sans certificat client" || ok "mTLS : accès refusé sans certificat client"
+
+# 24. Renouvellement automatique : nouveau certificat signé, rechargé par HAProxy sans coupure
+avant=$(infos -serial)
+(cd ansible && ansible-playbook renouveler-certificat.yml -e certificat_renouveler_avant=+100d >/dev/null)
+apres=$(infos -serial)
+[ "$avant" != "$apres" ] && [ "$(c -o /dev/null -w '%{http_code}' "$URL/")" = 200 ] && ok "PKI : certificat renouvelé (${apres#serial=}) et servi par HAProxy" || ko "renouvellement du certificat"
