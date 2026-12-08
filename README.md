@@ -39,6 +39,9 @@ Une plateforme d'hébergement web comme on en exploite en infogérance : répart
 | SFTP | dépôt d'un fichier par clé dans le chroot du client, aucun shell possible |
 | Supervision | API Zabbix joignable, mot de passe par défaut remplacé, toutes les machines enregistrées automatiquement, mesures remontées |
 | Sauvegarde | Bacula sauvegarde l'application de web1 ; un fichier supprimé est restauré à l'identique (empreinte SHA1) ; export MariaDB de db1 sauvegardé |
+| Observabilité | Prometheus collecte les 11 machines, HAProxy et des sondes sur chaque serveur web |
+| SLO | disponibilité mesurée sur les requêtes HTTPS (objectif 99,5 %) ; une panne de Varnish provoque des 5xx et déclenche l'alerte de consommation rapide du budget d'erreur |
+| Alerting | nginx arrêté sur web1 : l'alerte « ServeurWebIndisponible » arrive dans Alertmanager |
 | Idempotence | un deuxième passage d'Ansible ne modifie rien |
 
 ## Rôles Ansible
@@ -57,6 +60,7 @@ Une plateforme d'hébergement web comme on en exploite en infogérance : répart
 | `firewall` | ferm sur chaque machine : entrées refusées par défaut, ouvertures limitées aux machines qui en ont besoin |
 | `zabbix_server` / `zabbix_agent` | Zabbix 6 (MariaDB, nginx) ; agents en mode actif, enregistrement automatique par métadonnées, configuration par l'API |
 | `backup_server` / `backup_client` | Bacula : directeur, stockage sur disque, catalogue MariaDB ; clients sur web1 et db1, export `mysqldump` cohérent avant sauvegarde |
+| `node_exporter` / `observability` | Prometheus, Alertmanager, sonde blackbox, Grafana ; SLO de disponibilité avec alertes multi-fenêtres sur le taux de consommation du budget d'erreur (méthode SRE de Google), règles testées par `promtool test rules`, tableau de bord provisionné |
 | `haproxy` | TLS, redirection HTTPS, HSTS, limite de 20 requêtes/s par IP, routage `/java` vers Tomcat, page de statistiques |
 
 Les mots de passe sont lus dans l'environnement : aucun secret dans le dépôt.
@@ -73,7 +77,7 @@ ansible-galaxy collection install -r ansible/requirements.yml
 bash tests/smoke.sh
 ```
 
-Site : https://localhost:8443 · statistiques HAProxy : http://localhost:8404 · Zabbix : http://localhost:8081
+Site : https://localhost:8443 · statistiques HAProxy : http://localhost:8404 · Zabbix : http://localhost:8081 · Grafana : http://localhost:3000
 
 ## Feuille de route
 
@@ -81,3 +85,4 @@ Site : https://localhost:8443 · statistiques HAProxy : http://localhost:8404 ·
 2. **Messagerie, cache et recherche** ✅ : RabbitMQ, Redis, memcached, Elasticsearch, Tomcat
 3. **Sécurité et services d'infrastructure** ✅ : pare-feu ferm sur chaque machine, DNS Bind généré depuis l'inventaire, dépôt SFTP en chroot
 4. **Sauvegarde et supervision** ✅ : Bacula avec test de restauration, Zabbix avec enregistrement automatique
+5. **Observabilité et SLO** ✅ : Prometheus, Alertmanager, Grafana, SLO de disponibilité et alertes sur le budget d'erreur

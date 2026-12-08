@@ -1,0 +1,12 @@
+---
+- name: Installer l'exporteur Prometheus de la machine
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    state: present
+    install_recommends: false
+
+- name: Exporteur démarré
+  ansible.builtin.systemd:
+    name: prometheus-node-exporter
+    state: started
+    enabled: true

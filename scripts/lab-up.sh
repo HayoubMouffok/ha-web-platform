@@ -11,7 +11,7 @@ docker network inspect "$NET" >/dev/null 2>&1 || docker network create "$NET" >/
 run() { # nom mode
   local h=$1 mode=$2 ports=() cg=()
   [ "$h" = lb1 ] && ports=(-p 8080:80 -p 8443:443 -p 8404:8404)
-  [ "$h" = mon1 ] && ports=(-p 8081:80)
+  [ "$h" = mon1 ] && ports=(-p 8081:80 -p 3000:3000)
   case $mode in
     nosystemd)
       docker rm -f "$h" >/dev/null 2>&1 || true
@@ -55,7 +55,7 @@ for h in "${HOSTS[@]}"; do
   if [ "$MODE" = nosystemd ]; then
     docker exec "$h" bash -c "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-apt curl >/dev/null \
       && dpkg-divert --local --rename --add /bin/systemctl >/dev/null && dpkg-divert --local --rename --add /usr/bin/systemctl >/dev/null && curl -fsSL $SYSTEMCTL_URL -o /usr/bin/systemctl && chmod +x /usr/bin/systemctl && mkdir -p /run/systemd/system && printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod +x /usr/sbin/policy-rc.d \
-      && for s in mariadb haproxy php8.2-fpm redis-server rabbitmq-server elasticsearch ssh; do mkdir -p /etc/systemd/system/\$s.service.d \
+      && for s in mariadb haproxy php8.2-fpm redis-server rabbitmq-server elasticsearch ssh grafana-server; do mkdir -p /etc/systemd/system/\$s.service.d \
            && printf '[Service]\nType=simple\n' > /etc/systemd/system/\$s.service.d/lab.conf; done \
       && mkdir -p /etc/systemd/system/tomcat10.service.d && printf '[Service]\nExecStartPre=\n' > /etc/systemd/system/tomcat10.service.d/lab.conf"
     continue

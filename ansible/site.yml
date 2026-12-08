@@ -60,6 +60,14 @@
   hosts: all
   roles: [zabbix_agent]
 
+- name: Exporteur de métriques sur toutes les machines
+  hosts: all
+  roles: [node_exporter]
+
+- name: Observabilité et SLO (Prometheus, Alertmanager, Grafana)
+  hosts: mon
+  roles: [observability]
+
 - name: Pare-feu (ferm) sur toutes les machines
   hosts: all
   roles: [firewall]

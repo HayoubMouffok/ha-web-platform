@@ -1,0 +1,39 @@
+# Tests unitaires des règles SLO (promtool test rules), exécutés à chaque déploiement.
+rule_files:
+  - slo.rules.yml
+  - alertes.rules.yml
+evaluation_interval: 1m
+tests:
+  # 10 % d'erreurs 5xx : le budget (0,5 %) est consommé 20 fois trop vite
+  - interval: 1m
+    input_series:
+      - series: 'haproxy_frontend_http_requests_total{proxy="https"}'
+        values: '0+600x90'
+      - series: 'haproxy_frontend_http_responses_total{proxy="https",code="5xx"}'
+        values: '0+60x90'
+    promql_expr_test:
+      - expr: round(slo:taux_consommation:5m)
+        eval_time: 30m
+        exp_samples:
+          - value: 20
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: BudgetErreurConsommationRapide
+        exp_alerts:
+          - exp_labels: { severite: critique }
+            exp_annotations:
+              resume: "Le budget d'erreur du site est consommé 14 fois trop vite"
+  # Aucune erreur : pas d'alerte, disponibilité de 100 %
+  - interval: 1m
+    input_series:
+      - series: 'haproxy_frontend_http_requests_total{proxy="https"}'
+        values: '0+600x90'
+    promql_expr_test:
+      - expr: sli:disponibilite:ratio_rate5m
+        eval_time: 30m
+        exp_samples:
+          - value: 1
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: BudgetErreurConsommationRapide
+        exp_alerts: []

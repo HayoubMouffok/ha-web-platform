@@ -1,0 +1,20 @@
+---
+- name: Recharger Prometheus
+  ansible.builtin.systemd:
+    name: prometheus
+    state: restarted
+
+- name: Redémarrer Alertmanager
+  ansible.builtin.systemd:
+    name: prometheus-alertmanager
+    state: restarted
+
+- name: Redémarrer la sonde blackbox
+  ansible.builtin.systemd:
+    name: prometheus-blackbox-exporter
+    state: restarted
+
+- name: Redémarrer Grafana
+  ansible.builtin.systemd:
+    name: grafana-server
+    state: restarted

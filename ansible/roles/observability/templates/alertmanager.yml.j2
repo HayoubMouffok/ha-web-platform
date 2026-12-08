@@ -1,0 +1,19 @@
+# {{ ansible_managed }}
+# En production : un récepteur Slack, Teams ou e-mail. Ici, les alertes sont consultables par l'API.
+route:
+  receiver: equipe-exploitation
+  group_by: [alertname, instance]
+  group_wait: 5s
+  group_interval: 1m
+  repeat_interval: 4h
+  routes:
+    - matchers: [severite="critique"]
+      receiver: equipe-exploitation
+      repeat_interval: 1h
+receivers:
+  - name: equipe-exploitation
+inhibit_rules:
+  # Si une machine est injoignable, inutile d'alerter aussi sur son service web
+  - source_matchers: [alertname="MachineInjoignable"]
+    target_matchers: [alertname="ServeurWebIndisponible"]
+    equal: [instance]

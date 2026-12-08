@@ -1,0 +1,39 @@
+# {{ ansible_managed }}
+groups:
+  - name: slo-alertes
+    rules:
+      # Alertes multi-fenêtres (méthode du livre SRE de Google) :
+      # consommation rapide = budget mensuel épuisé en ~2 jours, lente = en ~5 jours.
+      - alert: BudgetErreurConsommationRapide
+        expr: slo:taux_consommation:1h > 14.4 and slo:taux_consommation:5m > 14.4
+        for: 1m
+        labels: { severite: critique }
+        annotations:
+          resume: "Le budget d'erreur du site est consommé 14 fois trop vite"
+      - alert: BudgetErreurConsommationLente
+        expr: slo:taux_consommation:6h > 6 and slo:taux_consommation:30m > 6
+        for: 15m
+        labels: { severite: avertissement }
+        annotations:
+          resume: "Le budget d'erreur du site est consommé 6 fois trop vite"
+
+  - name: disponibilite-machines
+    rules:
+      - alert: ServeurWebIndisponible
+        expr: probe_success{job="sondes-web"} == 0
+        for: 15s
+        labels: { severite: critique }
+        annotations:
+          resume: "{{ '{{ $labels.instance }}' }} ne répond plus sur /health.php"
+      - alert: MachineInjoignable
+        expr: up{job="machines"} == 0
+        for: 1m
+        labels: { severite: critique }
+        annotations:
+          resume: "{{ '{{ $labels.instance }}' }} ne remonte plus ses métriques"
+      - alert: DisqueBientotPlein
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.10
+        for: 5m
+        labels: { severite: avertissement }
+        annotations:
+          resume: "{{ '{{ $labels.instance }}' }} : moins de 10 % d'espace disque libre"

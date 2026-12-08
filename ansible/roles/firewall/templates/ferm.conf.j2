@@ -10,11 +10,13 @@ domain ip table filter {
         mod state state (ESTABLISHED RELATED) ACCEPT;
         interface lo ACCEPT;
         proto icmp ACCEPT;
+        # Métriques des machines, lues par Prometheus
+        proto tcp dport 9100 saddr @resolve(({{ groups['mon'] | join(' ') }})) ACCEPT;
 {% if 'lb' in g %}
         proto tcp dport (80 443 8404) ACCEPT;
 {% endif %}
 {% if 'web' in g %}
-        proto tcp dport 80 saddr @resolve({{ groups['lb'] | join(' ') }}) ACCEPT;
+        proto tcp dport 80 saddr @resolve(({{ (groups['lb'] + groups['mon']) | join(' ') }})) ACCEPT;
 {% endif %}
 {% if 'db' in g %}
         proto tcp dport 3306 saddr @resolve(($WEB {{ groups['db'] | join(' ') }})) ACCEPT;
@@ -29,7 +31,7 @@ domain ip table filter {
         proto tcp dport 8080 saddr @resolve({{ groups['lb'] | join(' ') }}) ACCEPT;
 {% endif %}
 {% if 'mon' in g %}
-        proto tcp dport 80 ACCEPT;
+        proto tcp dport (80 3000) ACCEPT;
         proto tcp dport 10051 saddr @resolve(({{ groups['all'] | join(' ') }})) ACCEPT;
 {% endif %}
 {% if 'backup' in g %}

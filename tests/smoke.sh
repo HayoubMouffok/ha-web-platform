@@ -108,3 +108,38 @@ docker exec web1 rm /var/www/app/index.php
 printf 'restore client=web1-fd fileset=application-web where=/ replace=always select current all done yes\nwait\nmessages\n' | bcon | grep -q "Restore OK" || ko "restauration Bacula"
 [ "$(docker exec web1 sha1sum /var/www/app/index.php)" = "$empreinte" ] && ok "Bacula : fichier supprimé puis restauré à l'identique" || ko "fichier restauré différent"
 printf 'run job=db1-mariadb level=Full yes\nwait\nmessages\n' | bcon | grep -q "Backup OK" && ok "Bacula : export MariaDB de db1 sauvegardé" || ko "sauvegarde db1"
+
+# --- Observabilité et SLO ---
+
+# 17. Prometheus : toutes les cibles remontent, les SLO sont calculés
+prom() { docker exec mon1 curl -s --get "http://localhost:9090/api/v1/query" --data-urlencode "query=$1" | python3 -c "import json,sys; r=json.load(sys.stdin)['data']['result']; print(r[0]['value'][1] if r else '')"; }
+for _ in $(seq 1 30); do
+  cibles=$(prom 'count(up == 1)'); total=$(prom 'count(up)'); dispo=$(prom 'sli:disponibilite:ratio_rate5m')
+  [ -n "$cibles" ] && [ "$cibles" = "$total" ] && [ -n "$dispo" ] && break
+  sleep 5
+done
+[ -n "$cibles" ] && [ "$cibles" = "$total" ] && ok "Prometheus : $cibles cibles sur $total remontent (machines, HAProxy, sondes)" || ko "cibles Prometheus ($cibles/$total)"
+python3 -c "import sys; sys.exit(0 if float('${dispo:-0}') >= 0.995 else 1)" && ok "SLO : disponibilité mesurée $(python3 -c "print(round(float('$dispo')*100,2))") % (objectif 99,5 %)" || ko "SLI de disponibilité ($dispo)"
+
+# 18. Panne d'un serveur web : l'alerte arrive dans Alertmanager
+alerte() { docker exec mon1 curl -s "http://localhost:9093/api/v2/alerts?active=true" | grep -c "\"alertname\":\"$1\"" || true; }
+docker exec web1 systemctl stop nginx
+for _ in $(seq 1 24); do [ "$(alerte ServeurWebIndisponible)" -ge 1 ] && break; sleep 5; done
+[ "$(alerte ServeurWebIndisponible)" -ge 1 ] && ok "Alertmanager : alerte « ServeurWebIndisponible » reçue pour web1" || ko "alerte serveur web"
+docker exec web1 systemctl start nginx
+
+# 19. Incident sur le site : erreurs 5xx, le budget d'erreur se consomme trop vite, l'alerte SLO se déclenche
+docker exec lb1 systemctl stop varnish
+for _ in $(seq 1 60); do c -o /dev/null "$URL/"; sleep 0.25; done
+etat=""
+for _ in $(seq 1 24); do
+  etat=$(docker exec mon1 curl -s http://localhost:9090/api/v1/alerts | python3 -c "import json,sys; print(' '.join(a['state'] for a in json.load(sys.stdin)['data']['alerts'] if a['labels']['alertname']=='BudgetErreurConsommationRapide'))")
+  [ -n "$etat" ] && break
+  c -o /dev/null "$URL/"; sleep 5
+done
+docker exec lb1 systemctl start varnish
+[ -n "$etat" ] && ok "SLO : erreurs 5xx détectées, alerte de consommation du budget d'erreur ($etat)" || ko "alerte SLO"
+
+# 20. Grafana : tableau de bord SLO provisionné
+GRAF_PASS="${GRAFANA_ADMIN_PASSWORD:-${APP_DB_PASSWORD}-graf}"
+curl -s -u "admin:$GRAF_PASS" "http://localhost:3000/api/search?query=SLO" | grep -q slo-plateforme && ok "Grafana : tableau de bord « SLO de la plateforme web » disponible" || ko "tableau de bord Grafana"

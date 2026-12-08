@@ -37,6 +37,8 @@ backend tomcat
 
 frontend stats
     bind :8404
+    # Métriques au format Prometheus (exportateur intégré à HAProxy)
+    http-request use-service prometheus-exporter if { path /metrics }
     stats enable
     stats uri /
     stats refresh 5s

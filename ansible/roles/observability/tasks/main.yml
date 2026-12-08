@@ -1,0 +1,114 @@
+---
+- name: Installer Prometheus, Alertmanager et la sonde blackbox
+  ansible.builtin.apt:
+    name: [prometheus, prometheus-alertmanager, prometheus-blackbox-exporter]
+    state: present
+    install_recommends: false
+
+- name: Clé du dépôt Grafana
+  ansible.builtin.get_url:
+    url: https://apt.grafana.com/gpg.key
+    dest: /etc/apt/keyrings/grafana.asc
+    mode: "0644"
+
+- name: Dépôt Grafana
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main"
+    filename: grafana
+
+- name: Installer Grafana
+  ansible.builtin.apt:
+    name: grafana
+    state: present
+
+- name: Configuration de Prometheus, des règles SLO et des alertes
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: prometheus
+    mode: "0644"
+  loop:
+    - { src: prometheus.yml.j2, dest: /etc/prometheus/prometheus.yml }
+    - { src: slo.rules.yml.j2, dest: /etc/prometheus/slo.rules.yml }
+    - { src: alertes.rules.yml.j2, dest: /etc/prometheus/alertes.rules.yml }
+  notify: Recharger Prometheus
+
+- name: Configuration d'Alertmanager
+  ansible.builtin.template:
+    src: alertmanager.yml.j2
+    dest: /etc/prometheus/alertmanager.yml
+    owner: root
+    group: prometheus
+    mode: "0644"
+  notify: Redémarrer Alertmanager
+
+- name: Configuration de la sonde blackbox
+  ansible.builtin.copy:
+    src: blackbox.yml
+    dest: /etc/prometheus/blackbox.yml
+    owner: root
+    group: prometheus
+    mode: "0644"
+  notify: Redémarrer la sonde blackbox
+
+- name: Vérifier la configuration et les règles
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - promtool check config /etc/prometheus/prometheus.yml
+    - amtool check-config /etc/prometheus/alertmanager.yml
+  changed_when: false
+
+- name: Tests unitaires des règles SLO
+  ansible.builtin.copy:
+    src: slo.tests.yml
+    dest: /etc/prometheus/slo.tests.yml
+    mode: "0644"
+
+- name: Exécuter les tests des règles (promtool)
+  ansible.builtin.command: promtool test rules /etc/prometheus/slo.tests.yml
+  args:
+    chdir: /etc/prometheus
+  changed_when: false
+
+- name: "Grafana : mot de passe administrateur, pas d'inscription publique"
+  community.general.ini_file:
+    path: /etc/grafana/grafana.ini
+    section: "{{ item.section }}"
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+    mode: "0640"
+  loop:
+    - { section: security, option: admin_password, value: "{{ grafana_admin_password }}" }
+    - { section: users, option: allow_sign_up, value: "false" }
+    - { section: analytics, option: reporting_enabled, value: "false" }
+  no_log: true
+  notify: Redémarrer Grafana
+
+- name: "Grafana : source de données et tableau de bord provisionnés"
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: grafana
+    mode: "0644"
+  loop:
+    - { src: grafana-datasource.yml, dest: /etc/grafana/provisioning/datasources/prometheus.yml }
+    - { src: grafana-dashboards.yml, dest: /etc/grafana/provisioning/dashboards/lab.yml }
+    - { src: slo-dashboard.json, dest: /var/lib/grafana/slo-dashboard.json }
+  notify: Redémarrer Grafana
+
+- name: Services démarrés
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: [prometheus, prometheus-alertmanager, prometheus-blackbox-exporter, grafana-server]
+
+- name: Grafana prêt
+  ansible.builtin.uri:
+    url: http://localhost:3000/api/health
+  register: observability_grafana
+  until: observability_grafana.status == 200
+  retries: 30
+  delay: 3
