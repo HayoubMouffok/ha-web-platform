@@ -29,7 +29,7 @@ tests:
       - series: 'haproxy_frontend_http_requests_total{proxy="https"}'
         values: '0+600x90'
     promql_expr_test:
-      - expr: sli:disponibilite:ratio_rate5m
+      - expr: min(sli:disponibilite:ratio_rate5m)
         eval_time: 30m
         exp_samples:
           - value: 1
