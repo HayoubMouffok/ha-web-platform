@@ -1,5 +1,5 @@
 # {{ ansible_managed }}
-# SLO de disponibilité : {{ slo_disponibilite * 100 }} % des requêtes HTTPS sans erreur 5xx.
+# SLO de disponibilité : {{ observability_slo * 100 }} % des requêtes HTTPS sans erreur 5xx.
 # Budget d'erreur = 1 - SLO ; taux de consommation = taux d'erreur / budget.
 groups:
   - name: slo-disponibilite
@@ -11,9 +11,9 @@ groups:
           /
           clamp_min(sum(rate(haproxy_frontend_http_requests_total{proxy="https"}[{{ w }}])), 1e-9)
       - record: slo:taux_consommation:{{ w }}
-        expr: sli:erreurs:ratio_rate{{ w }} / {{ (1 - slo_disponibilite) | round(4) }}
+        expr: sli:erreurs:ratio_rate{{ w }} / {{ (1 - observability_slo) | round(4) }}
 {% endfor %}
       - record: sli:disponibilite:ratio_rate5m
         expr: 1 - sli:erreurs:ratio_rate5m
       - record: slo:objectif
-        expr: vector({{ slo_disponibilite }})
+        expr: vector({{ observability_slo }})
