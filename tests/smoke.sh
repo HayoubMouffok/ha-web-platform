@@ -138,6 +138,7 @@ for _ in $(seq 1 24); do
   c -o /dev/null "$URL/"; sleep 5
 done
 docker exec lb1 systemctl start varnish
+for _ in $(seq 1 20); do [ "$(c -o /dev/null -w '%{http_code}' "$URL/")" = 200 ] && break; sleep 2; done
 [ -n "$etat" ] && ok "SLO : erreurs 5xx détectées, alerte de consommation du budget d'erreur ($etat)" || ko "alerte SLO"
 
 # 20. Grafana : tableau de bord SLO provisionné
